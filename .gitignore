@@ -1,0 +1,15 @@
+/data/
+*.csv
+!etl/mapping/*.csv
+!etl/tests/fixtures/*.csv
+*.parquet
+*.pmtiles
+.env*
+!.env.example
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+*.log

@@ -1,0 +1,42 @@
+# CAR Aberto
+
+Camada leve de dados do Cadastro Ambiental Rural (CAR). Protótipo para o Desafio 3 do InovaCAR (Enap).
+Uma vez por mês um ETL lê as bases públicas oficiais e gera arquivos leves (Parquet, GeoParquet, PMTiles),
+que serão servidos por uma API e um site com filtros antes do download.
+
+**Estado atual:** só a coleta de geometria pelo WFS e a conversão para GeoParquet. API, site, tiles e
+publicação ainda não existem.
+
+## Fontes
+
+- CSV "Temas Ambientais" do Sicar (Dataprev, via dados.gov.br), licença CC-BY. Fonte: Sicar/MGI.
+- WFS público do Sicar: <https://geoserver.car.gov.br/geoserver/sicar/wfs>.
+
+Não usamos `consulta.car.gov.br` (tem captcha) nem o arquivo de proprietários/posseiros.
+
+## Como rodar
+
+Requer Python 3.11 ou mais novo.
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -e "./etl[test]"      # Linux: .venv/bin/python
+.venv/Scripts/python -m car_etl.wfs_collect --uf df
+.venv/Scripts/python -m car_etl.geom_to_geoparquet --uf df
+.venv/Scripts/python -m pytest etl/tests
+```
+
+Os dados ficam em `data/`, que não é versionado. O WFS é instável: se a coleta cair, rode o mesmo comando
+de novo e ela continua das páginas que já estão salvas.
+
+## LGPD
+
+Não coletamos nome, CPF nem CNPJ. Publicamos apenas dados que já são públicos, com atribuição à fonte.
+
+## Licença
+
+[GNU AGPL-3.0](LICENSE).
+
+## Contato
+
+A definir antes de o repositório se tornar público.
