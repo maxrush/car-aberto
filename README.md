@@ -4,7 +4,7 @@ Camada leve de dados do Cadastro Ambiental Rural (CAR). Protótipo para o Desafi
 Uma vez por mês um ETL lê as bases públicas oficiais e gera arquivos leves (Parquet, GeoParquet, PMTiles),
 que serão servidos por uma API e um site com filtros antes do download.
 
-**Estado atual:** só a coleta de geometria pelo WFS e a conversão para GeoParquet. API, site, tiles e
+**Estado atual:** download do CSV, Parquet por UF (uma linha por imóvel), geometria do DF. API, site, tiles e
 publicação ainda não existem.
 
 ## Fontes
@@ -21,6 +21,9 @@ Requer Python 3.11 ou mais novo.
 ```bash
 python -m venv .venv
 .venv/Scripts/python -m pip install -e "./etl[test]"      # Linux: .venv/bin/python
+.venv/Scripts/python -m car_etl.download_temas              # 3,6 GB, retomável
+.venv/Scripts/python -m car_etl.temas_to_parquet
+.venv/Scripts/python -m car_etl.perfil                      # docs/dicionario.md
 .venv/Scripts/python -m car_etl.wfs_collect --uf df
 .venv/Scripts/python -m car_etl.geom_to_geoparquet --uf df
 .venv/Scripts/python -m pytest etl/tests
