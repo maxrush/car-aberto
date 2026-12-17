@@ -41,19 +41,19 @@ def contexto_tls() -> ssl.SSLContext:
     return ctx
 
 
-def _params(uf: str, **extra) -> dict:
+def _params(uf: str, camada: str = "imoveis", **extra) -> dict:
     return {
         "service": "WFS",
         "version": "2.0.0",
         "request": "GetFeature",
-        "typeNames": f"sicar:sicar_imoveis_{uf}",
+        "typeNames": f"sicar:sicar_{camada}_{uf}",
         **extra,
     }
 
 
 @_com_retry
-def contar(client: httpx.Client, uf: str) -> int:
-    resp = client.get(config.WFS_URL, params=_params(uf, resultType="hits"))
+def contar(client: httpx.Client, uf: str, camada: str = "imoveis") -> int:
+    resp = client.get(config.WFS_URL, params=_params(uf, camada, resultType="hits"))
     resp.raise_for_status()
     try:
         return int(ET.fromstring(resp.content).attrib["numberMatched"])
@@ -71,11 +71,13 @@ def _validar(corpo: bytes, esperado: int) -> None:
 
 
 @_com_retry
-def baixar_pagina(client: httpx.Client, uf: str, start: int, page_size: int, esperado: int) -> bytes:
+def baixar_pagina(client: httpx.Client, uf: str, start: int, page_size: int, esperado: int,
+                  camada: str = "imoveis") -> bytes:
     resp = client.get(
         config.WFS_URL,
         params=_params(
             uf,
+            camada,
             count=page_size,
             startIndex=start,
             sortBy="cod_imovel",
@@ -97,11 +99,12 @@ def _pagina_salva_ok(arquivo: Path, esperado: int) -> bool:
     return True
 
 
-def coletar(uf: str, out: Path, page_size: int, pausa: float, client: httpx.Client) -> dict:
+def coletar(uf: str, out: Path, page_size: int, pausa: float, client: httpx.Client,
+            camada: str = "imoveis") -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    total = contar(client, uf)
+    total = contar(client, uf, camada)
     meta_path = out / "meta.json"
-    meta = {"uf": uf, "total": total, "page_size": page_size}
+    meta = {"uf": uf, "camada": camada, "total": total, "page_size": page_size}
 
     if meta_path.exists():
         anterior = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -127,7 +130,7 @@ def coletar(uf: str, out: Path, page_size: int, pausa: float, client: httpx.Clie
         if baixadas:
             time.sleep(pausa)
         t0 = time.monotonic()
-        corpo = baixar_pagina(client, uf, start, page_size, esperado)
+        corpo = baixar_pagina(client, uf, start, page_size, esperado, camada)
         tmp = arquivo.with_suffix(".tmp")
         tmp.write_bytes(corpo)
         tmp.replace(arquivo)
@@ -145,17 +148,19 @@ def main() -> None:
     ap.add_argument("--page-size", type=int, default=config.MAX_PAGE_SIZE)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--sleep", type=float, default=3.0)
+    ap.add_argument("--camada", choices=["imoveis", "imoveis_historico"], default="imoveis",
+                    help="imoveis (atual) ou imoveis_historico (versões antigas e retificadas)")
     args = ap.parse_args()
     if not 1 <= args.page_size <= config.MAX_PAGE_SIZE:
         ap.error(f"--page-size deve ficar entre 1 e {config.MAX_PAGE_SIZE}")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    out = args.out or config.DATA_DIR / "raw" / "wfs" / args.uf
+    out = args.out or config.DATA_DIR / "raw" / ("wfs" if args.camada == "imoveis" else "wfs_historico") / args.uf
     with httpx.Client(
         timeout=120, verify=contexto_tls(), headers={"User-Agent": config.USER_AGENT}
     ) as client:
-        resumo = coletar(args.uf, out, args.page_size, args.sleep, client)
+        resumo = coletar(args.uf, out, args.page_size, args.sleep, client, args.camada)
     log.info("fim: %s -> %s", resumo, out)
 
 

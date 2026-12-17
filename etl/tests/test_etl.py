@@ -366,3 +366,96 @@ def test_geoparquet_usa_blocos_pequenos_com_estatisticas_disjuntas(tmp_path, mon
     col = next(i for i in range(meta.num_columns) if meta.row_group(0).column(i).path_in_schema == "cod_car_norm")
     faixas = [(meta.row_group(g).column(col).statistics.min, meta.row_group(g).column(col).statistics.max) for g in range(meta.num_row_groups)]
     assert all(a[1] < b[0] for a, b in zip(faixas, faixas[1:]))
+
+
+# --- S4.1: changelog mensal -------------------------------------------------------------------
+
+def _atributos(pasta, linhas):
+    """linhas: (cod, situacao, condicao, area, inscricao, retificacao, analisado)."""
+    con = duckdb.connect()
+    con.execute("SET TimeZone = 'UTC'")
+    con.execute("CREATE TABLE t(cod_car_norm VARCHAR, uf VARCHAR, codigo_ibge INTEGER, situacao_cadastro VARCHAR, "
+                "condicao_cadastro VARCHAR, area_do_imovel DOUBLE, data_inscricao TIMESTAMPTZ, "
+                "data_ultima_retificacao TIMESTAMPTZ, analisado_em TIMESTAMPTZ)")
+    con.executemany("INSERT INTO t VALUES (?, 'DF', 5300108, ?, ?, ?, ?, ?, ?)", linhas)
+    (pasta / "uf=DF").mkdir(parents=True)
+    con.execute(f"COPY t TO '{(pasta / 'uf=DF' / 'part.parquet').as_posix()}' (FORMAT parquet)")
+
+
+def _changelog(arquivo):
+    con = duckdb.connect()
+    return con.execute(
+        "SELECT cod_car_norm, tipo_mudanca, campo, valor_antes, valor_depois, metodo "
+        f"FROM read_parquet('{arquivo.as_posix()}') ORDER BY 1, 2").fetchall()
+
+
+def test_diff_real_cobre_os_cinco_tipos_e_ignora_ruido_de_area(tmp_path):
+    from car_etl import diff_monthly
+    antes, depois = tmp_path / "antes", tmp_path / "depois"
+    _atributos(antes, [
+        ("A", "AT", "EM ANALISE", 10.0, "2020-01-01", "2020-01-01", "2020-02-01"),
+        ("B", "AT", "EM ANALISE", 5.0, "2020-01-01", "2020-01-01", "2020-02-01"),
+        ("C", "AT", "EM ANALISE", 1.0, "2020-01-01", "2020-01-01", "2020-02-01"),
+        ("E", "AT", "EM ANALISE", 5.00005, "2020-01-01", "2020-01-01", "2020-02-01"),
+    ])
+    _atributos(depois, [
+        ("A", "SU", "ANALISADO", 10.5, "2020-01-01", "2026-12-01", "2026-11-20"),
+        ("B", "AT", "EM ANALISE", 5.0, "2020-01-01", "2020-01-01", "2020-02-01"),
+        ("D", "PE", "AGUARDANDO", 2.0, "2026-12-02", "2026-12-02", None),
+        ("E", "AT", "EM ANALISE", 5.00006, "2020-01-01", "2020-01-01", "2020-02-01"),
+    ])
+    destino = tmp_path / "out" / "changelog_2026-12.parquet"
+    resumo = diff_monthly.comparar_cargas(antes, depois, "2026-12", destino)
+    assert resumo["contagens"] == {"novo": 1, "status": 1, "condicao": 1, "area": 1, "retificacao": 1, "removido": 1}
+    assert _changelog(destino) == [
+        ("A", "area", "area_do_imovel", "10.0", "10.5", "real"),
+        ("A", "condicao", "condicao_cadastro", "EM ANALISE", "ANALISADO", "real"),
+        ("A", "retificacao", "data_ultima_retificacao", "2020-01-01 00:00:00+00", "2026-12-01 00:00:00+00", "real"),
+        ("A", "status", "situacao_cadastro", "AT", "SU", "real"),
+        ("C", "removido", "cadastro", "AT", None, "real"),
+        ("D", "novo", "cadastro", None, "PE", "real"),
+    ]
+
+
+def _historico_wfs(pasta, versoes):
+    pasta.mkdir(parents=True)
+    feicoes = [{"properties": {"cod_imovel": c, "dat_criacao": d, "area": a, "status_imovel": "RE"}} for c, d, a in versoes]
+    (pasta / "page_0001.geojson").write_text(json.dumps({"features": feicoes}), encoding="utf-8")
+
+
+def test_diff_simulado_so_conta_versoes_dentro_da_janela_e_declara_o_que_nao_cobre(tmp_path):
+    from car_etl import diff_monthly
+    _historico_wfs(tmp_path / "hist", [
+        ("P", "2026-05-01T00:00:00Z", 10.0), ("P", "2026-12-01T00:00:00Z", 11.0),
+        ("Q", "2026-01-01T00:00:00Z", 3.0),
+        ("S", "2026-06-01T00:00:00Z", 4.0),
+    ])
+    con = duckdb.connect()
+    con.execute("SET TimeZone = 'UTC'")
+    con.execute("CREATE TABLE cur(cod_car_norm VARCHAR, dat_criacao TIMESTAMPTZ, area DOUBLE)")
+    con.executemany("INSERT INTO cur VALUES (?, ?, ?)", [
+        ("P", "2026-12-10T00:00:00Z", 11.0), ("Q", "2026-02-01T00:00:00Z", 3.0),
+        ("R", "2026-12-05T00:00:00Z", 7.0),
+        ("S", "2026-11-17T00:00:00Z", 4.5),  # exatamente no limite inferior: fora
+    ])
+    con.execute(f"COPY cur TO '{(tmp_path / 'cur.parquet').as_posix()}' (FORMAT parquet)")
+    _atributos(tmp_path / "atr", [
+        ("P", "AT", "X", 11.0, "2019-01-01", "2026-12-10", None),
+        ("Q", "AT", "X", 3.0, "2018-01-01", "2026-02-01", None),
+        ("R", "PE", "X", 7.0, "2026-12-05", "2026-12-05", None),
+        ("S", "AT", "X", 4.5, "2019-01-01", "2026-11-17", None),
+    ])
+    destino = tmp_path / "out" / "changelog_2026-12.parquet"
+    resumo = diff_monthly.simular_por_wfs(
+        "DF", tmp_path / "hist", tmp_path / "cur.parquet", tmp_path / "atr" / "uf=DF" / "part.parquet",
+        "2026-11-17T00:00:00Z", "2026-12-15T16:40:15Z", "2026-12", destino)
+    assert resumo["contagens"]["novo"] == 1 and resumo["contagens"]["retificacao"] == 2
+    assert resumo["contagens"]["area"] == 1
+    assert resumo["contagens"]["status"] == 0 and resumo["contagens"]["condicao"] == 0
+    assert set(resumo["tipos_cobertos"]) == {"novo", "area", "retificacao"}
+    assert {"status", "condicao", "removido"} <= set(resumo["tipos_nao_cobertos"])
+    linhas = _changelog(destino)
+    assert {l[5] for l in linhas} == {"simulado"}
+    assert ("P", "area", "area_do_imovel", "10.0", "11.0", "simulado") in linhas
+    assert ("R", "novo", "cadastro", None, "PE", "simulado") in linhas
+    assert not [l for l in linhas if l[0] in ("Q", "S")]

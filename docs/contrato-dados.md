@@ -16,7 +16,7 @@
 | `tiles/uf=<UF>.pmtiles` | GeoParquet | UF | `cod_car_norm, condicao_norm, area` | **[ESTIMATIVA]** DF pequeno; SP dezenas de MB |
 | `indice/codigos.parquet` | junção | ordenado por `cod_car_norm` | `cod_car_norm, uf, codigo_ibge` | **[ESTIMATIVA]** dezenas de MB para 8,6 milhões |
 | `municipios/resumo.parquet` | agregação | nacional | `codigo_ibge, uf, municipio, total_imoveis, por_status, por_condicao_norm, area_total, analisados_ultimo_mes, possivel_deficit_rl, adesao_pra` | **[ESTIMATIVA]** poucos MB |
-| `mudancas/changelog_AAAA-MM.parquet` | diff | mês | `cod_car_norm, uf, codigo_ibge, tipo_mudanca, campo, valor_antes, valor_depois, mes` | **[ESTIMATIVA]** dezenas de MB |
+| `mudancas/changelog_AAAA-MM.parquet` | diff | mês | `cod_car_norm, uf, codigo_ibge, tipo_mudanca, campo, valor_antes, valor_depois, data_evento, mes, metodo` (`tipo_mudanca`: novo, status, condicao, area, retificacao, removido; `metodo`: real ou simulado) | **[ESTIMATIVA]** dezenas de MB. Vem com `changelog_AAAA-MM.meta.json` (método, janela, tipos cobertos). Gerado em `data/staging/mudancas/` e só entra em `data/out` e no manifest quando for publicado |
 | `dicionario.json` | gerado + revisão | n/a | campos, tipos, descrições, valores de domínio | KB |
 | `manifest.json` | gerado | versão AAAA-MM | fontes, ETag, Last-Modified, data da carga, arquivos, tamanhos, SHA-256, contagens | KB |
 

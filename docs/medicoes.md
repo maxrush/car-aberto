@@ -235,3 +235,30 @@ Verificado em 17/12/2026 no Chrome, `next start` local lendo `data/out` (exceto 
 - O tamanho do mapa conta só leituras dos PMTiles e o resumo por município. O mapa de fundo (OpenFreeMap) fica de fora: o navegador não informa o tamanho de recursos de outra origem (a primeira versão mostrava "0 KB", o que era falso).
 - **Gancho de teste do mapa (`window.__mapaCar`):** só existe em builds com `NEXT_PUBLIC_DEBUG_MAPA=1`. Verificado no artefato: build normal, 0 arquivos com a string; build de depuração, 1.
 - **Não testado:** Firefox/Safari, leitores de tela, desempenho com a rede da Vercel.
+
+## 17/12/2026: changelog mensal (S4.1)
+
+Comando: `python -m car_etl.diff_monthly real|simulado ...`. Saída em `data/staging/mudancas/changelog_AAAA-MM.parquet` mais `.meta.json`.
+
+**Não saiu CSV novo.** `HEAD` na URL da Dataprev em 17/12/2026: ETag `fb332b96…` e `Last-Modified` 15/12/2026 16:40 UTC, iguais aos do arquivo local. Não há segunda carga para comparar, então o `changelog_2026-12` é **simulado**.
+
+### O que o histórico do CSV não dá
+O CSV repete os demais campos a cada alteração de condição. Entre os 611.486 códigos com mais de uma linha, o texto da condição varia em **14**, a situação em 2 e a área em 3. O histórico guarda datas de análise, não os valores anteriores; por isso o CSV sozinho não reconstitui mudança de status, condição ou área.
+
+### Simulação pelo WFS (só DF)
+- Fontes: `sicar_imoveis_historico_df` (7.042 versões de 4.474 códigos; coleta em série, 1 página, 14 MB, 3 s), a camada atual (GeoParquet) e `data_inscricao` do CSV.
+- Janela `(2026-11-17 00:00 UTC, 2026-12-15 16:40:15 UTC]`. **O início é suposição**: o `Last-Modified` da carga de 17/11 não foi guardado. A confirmar.
+- Cada versão do WFS tem `dat_criacao`. A transição entre versões consecutivas de um código (histórico + atual) dentro da janela é uma retificação; se a área mudou mais que 0,0001 ha, também gera `area`. `novo` = `data_inscricao` na janela.
+- **Não cobre** status (7.031 das 7.042 versões antigas têm `status=RE`, que parece marcar versão substituída, não a situação da época), condição (o histórico não tem) e removidos.
+
+| Tipo | Linhas (DF) |
+|---|---|
+| novo | 42 |
+| retificacao | 29 |
+| area | 7 |
+| status, condicao, removido | 0 (não cobertos pelo método) |
+
+Conferências: toda mudança de área coincide, no mesmo instante, com uma retificação (0 exceções). 2 transições na janela foram descartadas por pertencerem a códigos que só existem no WFS (1.706 códigos nessa situação no DF). Um código tem versão antiga posterior à atual por 4 s, em 2016 (fora da janela).
+
+### Método real
+`comparar_cargas` compara duas pastas de atributos e cobre os cinco tipos mais `removido`. **Verificado só com dados sintéticos** (teste com um código para cada tipo e uma diferença de área abaixo da tolerância); ainda não rodou com duas cargas reais, porque só existe uma.
