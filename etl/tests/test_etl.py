@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import httpx
 import pytest
 
-from car_etl import index_codes, indicators, manifest, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
+from car_etl import index_codes, indicators, manifest, resumo_municipios, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
 from car_etl.normalize import cod_car_norm
 
 PEQUENA = "DF-5300108-0000AE7221F4458582BE077E36495213"
@@ -294,3 +294,21 @@ def test_tiles_gera_pmtiles_com_cabecalho_corrigido_e_completude(tmp_path):
     cab = arq.read_bytes()[:127]
     assert (cab[100], cab[101]) == (8, 10)  # cabeçalho com o zoom real, não 0 e 5
     assert tiles_check.inspecionar(arq)["zoom_max"] == 10
+
+
+def test_resumo_municipios_conta_por_status_condicao_e_janela(tmp_path):
+    atrib = tmp_path / "atributos" / "uf=DF"
+    atrib.mkdir(parents=True)
+    duckdb.sql(f"""COPY (SELECT * FROM (VALUES
+      ('DF', 5300108, 'BRASILIA', 'AT', 'em_analise', 10.0, TIMESTAMPTZ '2026-12-10 00:00:00+00', true, true, -15.8, -47.9),
+      ('DF', 5300108, 'BRASILIA', 'AT', 'cancelado', 5.0, TIMESTAMPTZ '2026-10-01 00:00:00+00', false, false, -15.7, -47.8),
+      ('DF', 5300108, 'BRASILIA', 'CA', 'cancelado', 1.0, NULL, NULL, NULL, -15.9, -48.0))
+      t(uf, codigo_ibge, municipio, situacao_cadastro, condicao_norm, area_do_imovel, analisado_em, possivel_deficit_rl, adesao_pra, latitude, longitude))
+      TO '{(atrib / 'part.parquet').as_posix()}' (FORMAT parquet)""")
+    r = resumo_municipios.gerar(tmp_path / "atributos", tmp_path / "m" / "resumo.parquet", "2026-12-15T16:40:15+00:00")
+    assert (r["municipios"], r["imoveis"]) == (1, 3)
+    linha = duckdb.sql(f"select total_imoveis, por_status, por_condicao_norm, area_total, analisados_ultimo_mes, "
+                       f"possivel_deficit_rl, adesao_pra from '{(tmp_path / 'm' / 'resumo.parquet').as_posix()}'").fetchall()[0]
+    assert linha[0] == 3 and json.loads(linha[1]) == {"AT": 2, "CA": 1}
+    assert json.loads(linha[2]) == {"em_analise": 1, "cancelado": 2}
+    assert linha[3:] == (16.0, 1, 1, 1)  # só o de 10/12 cai nos 30 dias antes de 15/12

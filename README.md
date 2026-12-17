@@ -28,7 +28,7 @@ python -m venv .venv
 .venv/Scripts/python -m car_etl.wfs_collect --uf df
 .venv/Scripts/python -m car_etl.geom_to_geoparquet --uf df   # corrige geometrias inválidas
 .venv/Scripts/python -m car_etl.indicators                  # possivel_deficit_rl (preliminar) nas partições
-.venv/Scripts/python -m car_etl.index_codes                 # índice por hex; --buscar CODIGO para testar
+.venv/Scripts/python -m car_etl.index_codes                 # índice por hex (não publicado); --buscar CODIGO
 .venv/Scripts/python -m car_etl.tiles --uf df               # PMTiles sem Linux (GDAL do DuckDB)
 .venv/Scripts/python -m car_etl.tiles_check data/out/tiles/uf=df.pmtiles
 .venv/Scripts/python -m car_etl.manifest                    # gera e valida data/out/manifest.json

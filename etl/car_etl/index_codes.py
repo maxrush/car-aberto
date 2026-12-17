@@ -4,7 +4,7 @@ O código `UF-IBGE(7)-HEX(32)` já traz a UF e o município. Como as partições
 ordenadas por `codigo_ibge, cod_car_norm`, `localizar` usa só as estatísticas dos blocos do Parquet
 e abre o único bloco que pode conter o código.
 
-O índice (`indice/codigos.parquet`) serve a quem informa só os 32 caracteres finais: uma linha por
+O índice (`data/staging/indice/codigos.parquet`, fora da publicação por decisão de 17/12) serve a quem informa só os 32 caracteres finais: uma linha por
 imóvel (hex, uf, codigo_ibge), ordenada por hex, em blocos pequenos para poda por estatística.
 """
 import argparse
@@ -78,7 +78,7 @@ def localizar_por_hex(hexa: str, indice: Path) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--atributos", type=Path, default=config.DATA_DIR / "out" / "atributos")
-    ap.add_argument("--indice", type=Path, default=config.DATA_DIR / "out" / "indice" / "codigos.parquet")
+    ap.add_argument("--indice", type=Path, default=config.DATA_DIR / "staging" / "indice" / "codigos.parquet")
     ap.add_argument("--buscar", help="código completo ou 32 hex para testar a busca")
     args = ap.parse_args()
     if args.buscar:

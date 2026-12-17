@@ -117,7 +117,7 @@ têm data diferente da linha mantida no WFS.
 ## Índice de códigos (S2.3, 17/12/2026)
 
 - **Código completo:** `UF-IBGE-HEX` já traz UF e município. `index_codes.localizar` usa as estatísticas do Parquet (`codigo_ibge`, `cod_car_norm`) e abre 1 bloco de 22 na partição de SP (~0,5 s, quase tudo é a partida do Python). Não precisa de índice.
-- **Só os 32 caracteres finais:** `indice/codigos.parquet` (hex, uf, codigo_ibge), 8.273.658 linhas, ordenado por hex, blocos de 50 mil: **163 MB**, 162 blocos. Gerado em ~5 s. Só vale publicar se a busca por hex puro for requisito; o contrato da API usa o código completo. **Decisão pendente do Fábio.**
+- **Só os 32 caracteres finais:** `indice/codigos.parquet` (hex, uf, codigo_ibge), 8.273.658 linhas, ordenado por hex, blocos de 50 mil: **163 MB**, 162 blocos. Gerado em ~5 s. Só vale publicar se a busca por hex puro for requisito; o contrato da API usa o código completo. **Decisão (17/12): não publicar; o índice fica em `data/staging`.
 
 ## PMTiles sem Linux (S2.4, 17/12/2026)
 
