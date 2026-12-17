@@ -1,0 +1,432 @@
+[
+  {
+    "campo": "cod_car_norm",
+    "tabelas": [
+      "atributos",
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "DF-5300108-0000AE7221F4458582BE077E36495213",
+    "fonte": "CSV e WFS",
+    "origem": "registro_car (CSV) / cod_imovel (WFS)",
+    "descricao": "Código do imóvel no CAR, no formato UF-IBGE-32 hex. Chave de junção entre as fontes; idêntico nas duas."
+  },
+  {
+    "campo": "uf",
+    "tabelas": [
+      "atributos",
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "df",
+    "fonte": "CSV e WFS",
+    "descricao": "Sigla da UF do imóvel."
+  },
+  {
+    "campo": "municipio",
+    "tabelas": [
+      "atributos",
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "Brasília",
+    "fonte": "CSV e WFS",
+    "descricao": "Nome do município. No CSV vem em maiúsculas; no WFS, com capitalização normal."
+  },
+  {
+    "campo": "codigo_ibge",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "INTEGER",
+    "exemplo": "1200013",
+    "fonte": "CSV",
+    "origem": "codigo_ibge",
+    "descricao": "Código IBGE do município (7 dígitos). No WFS: cod_municipio_ibge."
+  },
+  {
+    "campo": "area_do_imovel",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "68.8499",
+    "fonte": "CSV",
+    "descricao": "Área total do imóvel. Unidade presumida: hectares (a confirmar na documentação oficial). No DF coincide com `area` do WFS (0 diferenças acima de 0,01)."
+  },
+  {
+    "campo": "registro_car",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "AC-1200013-001F0594BF9D428F8E9D280171D6C6C8",
+    "fonte": "CSV",
+    "descricao": "Código do imóvel como vem no CSV. Igual a cod_car_norm; mantido por constar do contrato de dados."
+  },
+  {
+    "campo": "situacao_cadastro",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "AT",
+    "fonte": "CSV",
+    "descricao": "Situação do cadastro. AT, PE e SU aparecem no CSV; o WFS ainda tem CA. Significados oficiais (IN MMA nº 2/2014, art. 51; Res. SFB nº 3/2018): AT ativo, PE pendente, SU suspenso, CA cancelado. RE aparece em 1 imóvel e não tem significado confirmado."
+  },
+  {
+    "campo": "condicao_cadastro",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "ANALISADO COM PENDÊNCIAS  AGUARDANDO RETIFICAÇÃO E/OU APRESE",
+    "fonte": "CSV",
+    "descricao": "Condição do cadastro no processo de análise, no texto da fonte (maiúsculas, espaço duplo). 20 valores no CSV."
+  },
+  {
+    "campo": "area_liquida",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "68.8499",
+    "fonte": "CSV",
+    "descricao": "Área líquida do imóvel. Só preenchida após análise. Unidade presumida: hectares. Definição exata a confirmar."
+  },
+  {
+    "campo": "area_remanescente_vegetacao_nativa",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "21.680353",
+    "fonte": "CSV",
+    "descricao": "Área de remanescente de vegetação nativa. Vazia quando o imóvel não foi analisado. Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_reserva_legal_proposta",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área de reserva legal proposta. Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_preservacao_permanente",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área de preservação permanente (APP). Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_nao_classificada",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área não classificada nos temas. Unidade presumida: hectares."
+  },
+  {
+    "campo": "solicitacao_adesao_pra",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "Sim",
+    "fonte": "CSV",
+    "descricao": "Se há solicitação de adesão ao Programa de Regularização Ambiental, como na fonte: Sim ou Nao."
+  },
+  {
+    "campo": "latitude",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "-9.92906654",
+    "fonte": "CSV",
+    "descricao": "Latitude do imóvel, em graus. Sistema de referência não informado na fonte (a confirmar)."
+  },
+  {
+    "campo": "longitude",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "-67.09328773",
+    "fonte": "CSV",
+    "descricao": "Longitude do imóvel, em graus. Sistema de referência não informado na fonte (a confirmar)."
+  },
+  {
+    "campo": "data_inscricao",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "TIMESTAMP WITH TIME ZONE",
+    "exemplo": "2016-08-04 02:06:29.500000+00:00",
+    "fonte": "CSV",
+    "descricao": "Data e hora da inscrição do imóvel no CAR. UTC (a fonte traz horário de Brasília). No WFS: dat_criacao."
+  },
+  {
+    "campo": "data_alteracao_condicao_cadastro",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "TIMESTAMP WITH TIME ZONE",
+    "exemplo": null,
+    "fonte": "CSV",
+    "descricao": "Data e hora da última alteração da condição. Vazia em cerca de 46% dos imóveis, sobretudo nos inscritos até 2020. UTC."
+  },
+  {
+    "campo": "area_rural_consolidada",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "47.169525",
+    "fonte": "CSV",
+    "descricao": "Área rural consolidada. Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_servidao_administrativa",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área de servidão administrativa. Unidade presumida: hectares."
+  },
+  {
+    "campo": "tipo_imovel_rural",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "IRU",
+    "fonte": "CSV",
+    "descricao": "Tipo do imóvel: IRU (Imóvel Rural), AST (Assentamento da Reforma Agrária) ou PCT (Povos e Comunidades Tradicionais), conforme o Sicar. No WFS: tipo_imovel."
+  },
+  {
+    "campo": "modulos_fiscais",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.6885",
+    "fonte": "CSV",
+    "descricao": "Área do imóvel em módulos fiscais. No WFS: m_fiscal."
+  },
+  {
+    "campo": "area_uso_restrito",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área de uso restrito. Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_reserva_legal_averbada",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área de reserva legal averbada. Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_reserva_legal_aprovada_nao_averbada",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área de reserva legal aprovada e não averbada. Unidade presumida: hectares."
+  },
+  {
+    "campo": "area_pousio",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "0.0",
+    "fonte": "CSV",
+    "descricao": "Área em pousio. Unidade presumida: hectares."
+  },
+  {
+    "campo": "data_ultima_retificacao",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "TIMESTAMP WITH TIME ZONE",
+    "exemplo": "2016-08-04 02:06:29.500000+00:00",
+    "fonte": "CSV",
+    "descricao": "Data e hora da última retificação. Vazia em 0 imóveis. UTC."
+  },
+  {
+    "campo": "registros_na_fonte",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "BIGINT",
+    "exemplo": "1",
+    "fonte": "derivado",
+    "descricao": "Quantas linhas o código tinha no CSV, que traz uma linha por alteração de condição. O projeto mantém só a mais recente."
+  },
+  {
+    "campo": "condicao_norm",
+    "tabelas": [
+      "atributos",
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "aguardando_analise",
+    "fonte": "derivado",
+    "origem": "condicao_cadastro + etl/mapping/condicao.csv",
+    "descricao": "Condição agrupada em categorias. Agrupamento feito pelo projeto, não pela fonte."
+  },
+  {
+    "campo": "adesao_pra",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "BOOLEAN",
+    "exemplo": "True",
+    "fonte": "derivado",
+    "origem": "solicitacao_adesao_pra",
+    "descricao": "Mesmo dado em booleano. Indica solicitação de adesão, não adesão concluída."
+  },
+  {
+    "campo": "analisado_em",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "TIMESTAMP WITH TIME ZONE",
+    "exemplo": null,
+    "fonte": "derivado",
+    "origem": "data_alteracao_condicao_cadastro",
+    "descricao": "Mesmo valor, usado no filtro 'analisado desde'. Não significa que o imóvel foi analisado: depende só da data de alteração da condição."
+  },
+  {
+    "campo": "possivel_deficit_rl",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "BOOLEAN",
+    "exemplo": "False",
+    "fonte": "derivado",
+    "origem": "modulos_fiscais, area_do_imovel, area_reserva_legal_*",
+    "descricao": "Indicador preliminar baseado em dados declaratórios: verdadeiro se o imóvel tem mais de 4 módulos fiscais e a RL declarada (proposta + averbada + aprovada não averbada) é menor que 20% da área. Nulo se faltar dado. Piso conservador; não substitui análise ambiental nem diferencia biomas. Fórmula na seção abaixo."
+  },
+  {
+    "campo": "cod_imovel",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "DF-5300108-0000AE7221F4458582BE077E36495213",
+    "fonte": "WFS",
+    "descricao": "Código do imóvel como vem no WFS. Igual a cod_car_norm."
+  },
+  {
+    "campo": "status_imovel",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "AT",
+    "fonte": "WFS",
+    "descricao": "Situação do cadastro (AT, PE, SU, CA; no histórico também RE). Equivale a situacao_cadastro."
+  },
+  {
+    "campo": "dat_criacao",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "TIMESTAMP WITH TIME ZONE",
+    "exemplo": "2019-05-14 22:30:08.576000+00:00",
+    "fonte": "WFS",
+    "descricao": "Data e hora de criação do cadastro, em UTC. Equivale a data_inscricao."
+  },
+  {
+    "campo": "data_atualizacao",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "TIMESTAMP WITH TIME ZONE",
+    "exemplo": "2021-08-25 14:06:51.287000+00:00",
+    "fonte": "WFS",
+    "descricao": "Data da última atualização. Só existe na camada atual (não no histórico) e pode ser nula."
+  },
+  {
+    "campo": "area",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "9.8043",
+    "fonte": "WFS",
+    "descricao": "Área do imóvel. Equivale a area_do_imovel."
+  },
+  {
+    "campo": "condicao",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "Aguardando análise",
+    "fonte": "WFS",
+    "descricao": "Condição do cadastro, em outra grafia que a do CSV (ex.: 'Aguardando análise'). Mapeada para condicao_norm (etl/mapping/condicao.csv)."
+  },
+  {
+    "campo": "cod_municipio_ibge",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "INTEGER",
+    "exemplo": "5300108",
+    "fonte": "WFS",
+    "descricao": "Código IBGE do município. Equivale a codigo_ibge."
+  },
+  {
+    "campo": "m_fiscal",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "DOUBLE",
+    "exemplo": "1.9609",
+    "fonte": "WFS",
+    "descricao": "Módulos fiscais. Equivale a modulos_fiscais."
+  },
+  {
+    "campo": "tipo_imovel",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "IRU",
+    "fonte": "WFS",
+    "descricao": "Tipo do imóvel. Equivale a tipo_imovel_rural."
+  },
+  {
+    "campo": "geometry",
+    "tabelas": [
+      "geometria"
+    ],
+    "tipo": "VARCHAR",
+    "exemplo": "MULTIPOLYGON (((-47.79738734 -15.96258249, -47.79639143 -15.",
+    "fonte": "WFS",
+    "descricao": "Contorno do imóvel (MultiPolygon, EPSG:4674, ordem lon/lat). Existe só para as UFs coletadas."
+  }
+]

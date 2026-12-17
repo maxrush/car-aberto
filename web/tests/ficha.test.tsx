@@ -47,3 +47,14 @@ const fichaVazia = {
   datas: { inscricao: null, ultima_retificacao: null, alteracao_condicao: null }, geometria_disponivel: false,
   fonte: { atributos: "a", geometria: "b" }, avisos: [], versao_dados: "2026-12",
 } as any;
+
+describe("tempo visível (S3.8)", () => {
+  it("a ficha mostra o tempo de montagem e a versão dos dados", async () => {
+    const html = renderToStaticMarkup(<FichaView f={await obterImovel(DF)} ms={123} />);
+    expect(html).toContain("Ficha montada em 123 ms");
+    expect(html).toContain("versão 2026-12");
+  });
+  it("sem tempo informado, a linha não aparece", async () => {
+    expect(renderToStaticMarkup(<FichaView f={await obterImovel(DF)} />)).not.toContain("Ficha montada em");
+  });
+});

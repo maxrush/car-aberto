@@ -214,3 +214,24 @@ Verificado em 17/12/2026 no navegador, `next start` local, PMTiles lidos do Hugg
 - Resumo por município: 5.563 pontos (mediana das coordenadas), nenhum município sem coordenada, soma 8.273.658 imóveis. O JSON tem 1,0 MB sem compressão.
 - Console sem erros da aplicação (só mensagens de uma extensão do navegador).
 - **Não testado:** celular (fora de escopo), navegadores além do Chrome, desempenho com muitos polígonos em SP (mais de 100 mil no zoom 14).
+
+## Dicionário e revisão final do site (S3.7 e S3.8)
+
+Verificado em 17/12/2026 no Chrome, `next start` local lendo `data/out` (exceto onde indicado).
+
+- **Dicionário:** `/dicionario` renderiza os 42 campos de `dicionario.json` (cópia em `web/data/`, gravada pelo `perfil.py`; teste falha se divergir de `docs/dicionario.json`). A fonte traz 30 textos de condição, agrupados em 7 categorias.
+- **Largura:** sem estouro horizontal em 16 combinações (home, ficha, explorar e dicionário em 1920, 1280, 1024 e 800 px) e no mapa em 1280, 1024 e 800 px, com o painel dentro da área do mapa. Celular está fora do escopo (há só um ajuste básico de CSS, não testado).
+- **Console:** sem erros da aplicação nas 5 telas. As únicas mensagens vêm de uma extensão do navegador.
+- **Números visíveis por tela:**
+
+| Tela | Número exibido (medido) |
+|---|---|
+| Busca | versão, 8.273.658 imóveis, CSV da fonte 3,61 GB, Parquet publicado 1,57 GB, leitura em 2 ms |
+| Ficha | montada em ~210 ms |
+| Explorar | contagem, tamanho estimado CSV/GeoJSON, tamanho real sob demanda, prévia em ~330 ms |
+| Mapa | dados do CAR Aberto carregados: 147 KB em 9 pedidos (DF, zoom 12); 285 KB em 16 depois de ir a SP |
+| Dicionário | 42 campos, 9,7 KB |
+
+- O tamanho do mapa conta só leituras dos PMTiles e o resumo por município. O mapa de fundo (OpenFreeMap) fica de fora: o navegador não informa o tamanho de recursos de outra origem (a primeira versão mostrava "0 KB", o que era falso).
+- **Gancho de teste do mapa (`window.__mapaCar`):** só existe em builds com `NEXT_PUBLIC_DEBUG_MAPA=1`. Verificado no artefato: build normal, 0 arquivos com a string; build de depuração, 1.
+- **Não testado:** Firefox/Safari, leitores de tela, desempenho com a rede da Vercel.

@@ -20,11 +20,14 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
   let erro: string | null = null;
   let real: { formato: string; bytes: number; estimado: number | null; ms: number } | null = null;
   let limite = LIMITE_PADRAO;
+  let msPrevia = 0;
   if (uf) {
     try {
       const filtro = filtros(usp);
       limite = limiteDe(usp);
+      const t0 = performance.now();
       resultado = await previa(filtro, undefined, limite);
+      msPrevia = Math.round(performance.now() - t0);
       const medir = q.medir === "csv" || q.medir === "geojson" ? q.medir : null;
       if (medir) {
         const t = Date.now();
@@ -109,7 +112,7 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
               <tr><th scope="row">Seu recorte em relação à base</th><td>{(resultado.comparacao.fracao_csv * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 })}%{resultado.comparacao.vezes_menor_csv ? ` (cerca de ${resultado.comparacao.vezes_menor_csv.toLocaleString("pt-BR")} vezes menor)` : ""}</td></tr>
             </tbody>
           </table>
-          <p className="dica">Estimativa a partir de {resultado.amostra} linhas reais do recorte.</p>
+          <p className="dica">Estimativa a partir de {resultado.amostra} linhas reais do recorte, calculada em {msPrevia.toLocaleString("pt-BR")} ms.</p>
           {resultado.avisos.map((a) => <div className="aviso" key={a}>{a}</div>)}
 
           <h2>Baixar</h2>

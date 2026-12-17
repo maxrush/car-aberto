@@ -98,7 +98,11 @@ def main() -> None:
         json.dumps(campos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     (docs / "dicionario.md").write_text(markdown(con, campos), encoding="utf-8", newline="\n")
-    print(f"{len(campos)} campos -> {docs}")
+    # Cópia para o site: com Root Directory = web na Vercel, docs/ fica fora da raiz do projeto.
+    site = config.ROOT / "web" / "data"
+    site.mkdir(parents=True, exist_ok=True)
+    (site / "dicionario.json").write_text((docs / "dicionario.json").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    print(f"{len(campos)} campos -> {docs} e {site}")
 
 
 if __name__ == "__main__":

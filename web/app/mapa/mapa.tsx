@@ -1,13 +1,26 @@
 "use client";
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
-import { Protocol } from "pmtiles";
+import { FetchSource, PMTiles, Protocol } from "pmtiles";
 import { useEffect, useRef, useState } from "react";
 import { BRASIL, COR_CONDICAO, UFS_COM_POLIGONO } from "@/lib/mapa";
 
 type Props = { tilesBase: string; nomesCondicao: Record<string, string> };
 
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs"); // copiado no prebuild (scripts/copiar-swagger.mjs)
+
+// Soma os bytes que cada leitura (Range) dos PMTiles traz. O navegador não informa o tamanho de recursos de outras origens.
+const contagem = { bytes: 0, pedidos: 0 };
+class FonteContada extends FetchSource {
+  async getBytes(offset: number, length: number, signal?: AbortSignal, etag?: string) {
+    const r = await super.getBytes(offset, length, signal, etag);
+    contagem.bytes += r.data.byteLength;
+    contagem.pedidos += 1;
+    return r;
+  }
+}
+
+const formatarMB = (b: number) => (b < 1e6 ? `${(b / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} KB` : `${(b / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`);
 
 const ESTILO_BASE = "https://tiles.openfreemap.org/styles/positron";
 
@@ -17,15 +30,27 @@ export default function Mapa({ tilesBase, nomesCondicao }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [mapa, setMapa] = useState<maplibregl.Map | null>(null);
   const [cancelados, setCancelados] = useState(false);
+  const [rede, setRede] = useState({ bytes: 0, pedidos: 0 });
 
   useEffect(() => {
     if (!el.current) return;
     const protocolo = new Protocol();
+    contagem.bytes = 0; contagem.pedidos = 0;
+    for (const uf of Object.keys(UFS_COM_POLIGONO)) {
+      const url = `${tilesBase}/uf=${uf.toLowerCase()}.pmtiles`;
+      protocolo.add(new PMTiles(new FonteContada(url)));
+    }
     maplibregl.addProtocol("pmtiles", protocolo.tile);
     const m = new maplibregl.Map({ container: el.current, style: ESTILO_BASE, center: BRASIL.centro, zoom: BRASIL.zoom, maxZoom: 17, hash: true });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     m.on("zoom", () => setZoom(m.getZoom()));
+    // Dados do CAR Aberto trazidos: leituras dos PMTiles + resumo por município (mesma origem). O mapa de fundo não entra.
+    const medirRede = () => {
+      const resumo = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((x) => x.name.includes("/api/v1/municipios/mapa"));
+      setRede({ bytes: contagem.bytes + resumo.reduce((a, x) => a + (x.transferSize || 0), 0), pedidos: contagem.pedidos + resumo.length });
+    };
+    m.on("idle", medirRede);
     m.on("error", (e) => {
       const msg = String((e as any)?.error?.message ?? e);
       if (!/AbortError|aborted/i.test(msg)) setErro(msg);
@@ -76,7 +101,8 @@ export default function Mapa({ tilesBase, nomesCondicao }: Props) {
         new maplibregl.Popup({ closeButton: true }).setLngLat(e.lngLat).setDOMContent(corpo).addTo(m);
         if (cfg) m.easeTo({ center: e.lngLat, zoom: cfg.zoomMinimo + 0.5 });
       });
-      if (new URLSearchParams(location.search).get("debug")) (window as any).__mapaCar = m;
+      // Gancho de teste: só existe em builds feitos com NEXT_PUBLIC_DEBUG_MAPA=1 (a variável é embutida no build; produção não a tem).
+      if (process.env.NEXT_PUBLIC_DEBUG_MAPA === "1") (window as any).__mapaCar = m;
       setZoom(m.getZoom()); // o endereço pode trazer #zoom/lat/lon e abrir já aproximado
       setMapa(m);
     });
@@ -102,6 +128,7 @@ export default function Mapa({ tilesBase, nomesCondicao }: Props) {
           {Object.entries(UFS_COM_POLIGONO).map(([uf, c]) => <button type="button" key={uf} onClick={() => voar(uf)} title={c.nome}>{uf}</button>)}
         </div>
         <div className="dica">Zoom {zoom.toFixed(1)}: {modo}.</div>
+        <div className="dica">Dados do CAR Aberto carregados: {formatarMB(rede.bytes)} em {rede.pedidos} pedidos (sem o mapa de fundo).</div>
         <label className="mapa-cancelados">
           <input type="checkbox" checked={cancelados} onChange={(e) => setCancelados(e.target.checked)} /> Mostrar cadastros cancelados
         </label>

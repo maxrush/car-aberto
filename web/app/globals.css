@@ -35,3 +35,18 @@ form.filtros button { padding: .6rem 1.3rem; font-size: 1rem; background: var(--
 .legenda li { display: flex; align-items: center; gap: .45rem; margin: .1rem 0; }
 .legenda li span { display: inline-block; width: .9rem; height: .9rem; border: 1px solid #0003; flex: none; }
 .mapa-cancelados { display: block; margin: .3rem 0; }
+.tabela-rolavel { overflow-x: auto; }
+table.dicionario th, table.dicionario td { font-size: .88rem; }
+table.dicionario th { width: auto; }
+table.dicionario tr:target { background: #eaf3ec; }
+.medidas { color: var(--suave); font-size: .85rem; margin: 1rem 0 .4rem; }
+@media (max-width: 760px) {
+  header.topo div { gap: .6rem 1rem; }
+  header.topo nav { flex-wrap: wrap; gap: .5rem .9rem; }
+  table.ficha th { width: 38%; }
+  .mapa-painel { position: static; max-width: none; margin-bottom: .5rem; }
+  .mapa { height: 60vh; }
+}
+table.dicionario td:nth-child(1) { white-space: nowrap; }
+table.dicionario td:nth-child(4) { min-width: 20rem; }
+table.dicionario td.exemplo { max-width: 11rem; font-size: .78rem; overflow-wrap: anywhere; color: var(--suave); }

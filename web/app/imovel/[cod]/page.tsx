@@ -9,8 +9,10 @@ export const dynamic = "force-dynamic";
 export default async function Ficha({ params }: { params: Promise<{ cod: string }> }) {
   const { cod } = await params;
   try {
+    const t0 = performance.now();
     const f = await obterImovel(cod);
-    return <FichaView f={f} />;
+    const ms = Math.round(performance.now() - t0);
+    return <FichaView f={f} ms={ms} />;
   } catch (e) {
     if (!(e instanceof ErroApi)) throw e;
     if (e.status === 404) notFound();

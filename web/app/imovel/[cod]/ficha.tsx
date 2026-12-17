@@ -26,7 +26,7 @@ function Tabela({ titulo, linhas }: { titulo: string; linhas: [string, React.Rea
   );
 }
 
-export function FichaView({ f }: { f: Ficha }) {
+export function FichaView({ f, ms }: { f: Ficha; ms?: number }) {
   const cond = CONDICOES[f.condicao_norm] ?? CONDICOES.outro;
   return (
     <>
@@ -74,6 +74,7 @@ export function FichaView({ f }: { f: Ficha }) {
         Demonstrativo oficial: <a href={URL_DEMONSTRATIVO} target="_blank" rel="noopener noreferrer">consulta do Sicar</a>{" "}
         (abre em outro site; a emissão do demonstrativo oficial pode pedir captcha). O CAR Aberto não acessa esse serviço.
       </p>
+      {ms !== undefined && <p className="medidas">Ficha montada em {ms} ms a partir dos dados da versão {f.versao_dados}.</p>}
       <p><a href="/">Nova busca</a></p>
     </>
   );
