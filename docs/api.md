@@ -17,7 +17,7 @@ Base: `https://<projeto>.vercel.app/api/v1`. Tudo é `GET`, público, sem chave,
 | `/busca` | `uf`, `mun` (IBGE), `tipo`, `status`, `condicao` (condicao_norm), `area_min`, `area_max`, `mf_min`, `mf_max`, `analisado_desde` (AAAA-MM-DD), `deficit_rl` (true/false), `pra` (true/false), `page`, `limit`, `formato` (json/csv) | Lista filtrada, sempre com `total` |
 | `/busca/preview` | mesmos filtros de `/busca` | Só contagem e tamanho estimado por formato, antes do download |
 | `/municipio/{ibge}/resumo` | n/a | Agregados do município |
-| `/exportar` | mesmos filtros + `formato` (csv/geojson/geoparquet) | Recorte para download, com limite de linhas (ex.: 50.000) **[ESTIMATIVA]** |
+| `/exportar` | mesmos filtros + `formato` (csv/geojson/geoparquet) | Recorte para download. `limite` máximo: **50.000 em CSV e 20.000 em GeoJSON** (medido na Vercel; acima disso a função estoura os 60 s). Nunca é cacheado pelo CDN. Se passar de 50 s, o GeoJSON fecha como JSON válido com `"truncado": true` e o CSV é interrompido com erro de conexão |
 | `/mudancas` | `mes` (AAAA-MM), `uf`, `municipio` (IBGE, exige `uf`), `tipo` (novo, status, condicao, area, retificacao, removido; filtra só a lista), `limite` (1 a 1000, padrão 100) | O que mudou no mês: contagem por tipo, por UF ou município, lista recente e **`metodo` (real ou simulado)**. UF fora de `ufs_cobertas` volta zerada com aviso ("não medido"). Hoje: só o `changelog_2026-12` do DF, **simulado** |
 | `/dicionario` | n/a | Dicionário em JSON |
 | `/manifest` | n/a | Versão dos dados, datas e arquivos |

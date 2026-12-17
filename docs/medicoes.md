@@ -300,3 +300,67 @@ Tempos locais: ficha 270 a 302 ms, recorte 56 ms (**não** são da Vercel; a S4.
 - O fator contra o CSV nacional é grande porque a alternativa é baixar tudo; quem usasse o Parquet da UF teria uma economia muito menor.
 - Na ficha do DF, o servidor lê 2,1 MB para devolver 1,2 KB: o DF é pequeno e o arquivo cabe em poucos blocos. É o mesmo ponto da otimização dos atributos (~880 MB), segurada até a medição na Vercel.
 - O WFS não foi comparado em chamada por imóvel (não medido).
+
+## 17/12/2026: medições na Vercel (S4.5)
+
+Alvo: `https://car-aberto.vercel.app` (produção). Script: `python -m car_etl.medir_vercel` (rotas, exportar, carga); resultados brutos em `data/staging/vercel/*.json` (não versionados). Cliente: uma máquina no Brasil, uma conexão HTTP/1.1. `X-Vercel-Id: gru1::iad1`: o pedido entra no edge de São Paulo e **a função roda em `iad1` (Virgínia)**. Bytes "na rede" abaixo são os do fluxo comprimido (gzip), não os do arquivo descomprimido.
+
+### Frio x quente, por rota
+Não consegui forçar um *cold start*: "primeiro" é o primeiro pedido de cada rota nesta bateria (pode ter instância aquecida por outro motivo). "Quente" são 5 pedidos seguintes com `_=n` distinto, que furam o CDN e executam a função. Tempo total, em ms.
+
+| Rota | Primeiro | Quentes (CDN MISS) | Mesma URL de novo (CDN) |
+|---|---|---|---|
+| `/api/v1/imovel/{cod}` | 1.822 | 396 a 729 (mediana 516) | 31 (HIT) |
+| `/api/v1/busca/preview` (DF) | 2.068 | 1.079 a 2.834 (mediana 1.270) | 11 (HIT) |
+| `/api/v1/busca/preview` (Campinas) | 1.664 | 887 a 1.040 (mediana 953) | 17 (HIT) |
+| `/api/v1/exportar` CSV (Campinas) | 1.148 | 462 a 640 (mediana 574) | 594 (MISS: não cacheia) |
+| `/api/v1/exportar` GeoJSON (Campinas) | 3.970 | 2.772 a 4.455 (mediana 2.810) | 2.744 (MISS) |
+
+`busca/preview` é a rota mais lenta quando executa (cerca de 1 s): lê os atributos da UF e geometrias de uma amostra. Cai para 11 a 17 ms no CDN.
+
+### Ficha por UF (só pedidos MISS, 20 códigos novos por UF, em série)
+| UF | Linhas no arquivo de atributos | p50 | p95 |
+|---|---|---|---|
+| DF | 19.353 | 380 ms | 541 ms |
+| RJ (sem geometria coletada) | 66.670 | 420 ms | 574 ms |
+| SP | 438.770 | 460 ms | 579 ms |
+| MG (sem geometria coletada) | 1.155.409 | 592 ms | 1.015 ms |
+
+Arquivo 60× maior (DF para MG) custa +56% de latência no p50. Uma ficha de SP lê **4,8 MB** dos arquivos para devolver 1,2 KB (medido no servidor local, `medirLeituras`).
+
+### Carga leve
+Fichas de 40 códigos distintos (DF e SP), 4 pedidos simultâneos, todos furando o CDN: **40 de 40 com 200**, 9,5 s no total, **p50 833 ms, p95 2.258 ms, máx 3.109 ms**. A mesma URL 80 vezes (4 simultâneos): 80 HIT, **p50 10 ms, p95 28 ms, máx 85 ms**. É uma carga pequena de propósito: não mostra o comportamento com dezenas de acessos simultâneos nem o de instâncias novas sendo criadas.
+
+### Exportação grande (limite de duração: 60 s, `maxDuration`)
+| Formato | UF, limite | Tempo | Resultado |
+|---|---|---|---|
+| GeoJSON | DF 1.000 / 5.000 | 1,5 s / 1,5 s | 200, 0,2 e 1,3 MB na rede |
+| GeoJSON | AC 5.000 / 20.000 / 50.000 | 2,5 s / 7,1 s / 17,1 s | 200, até 7,1 MB |
+| GeoJSON | SP 5.000 / 20.000 | 12,4 s / 31,6 s | 200, 1,4 e 5,5 MB |
+| GeoJSON | **SP 50.000** | **60,2 s** | **200, mas arquivo cortado** (ver abaixo) |
+| CSV | SP 10.000 / 50.000 | 3,9 s / 2,6 s | 200, 0,35 e 1,7 MB na rede |
+
+**Defeito encontrado: truncamento silencioso.** No SP com 50.000, a função chegou aos 60 s depois de já ter enviado `200`. O arquivo baixado tinha 39.962 das 50.000 feições, não terminava em `]}` e era JSON inválido (confirmado ao baixar e parsear). Nenhum aviso para quem baixa.
+
+**Correção (commit `1e26928`, ainda não no ar):** teto de **20.000** linhas em GeoJSON (SP com 20.000 levou 31,6 s; folga de cerca de 2×) e orçamento de 50 s no gerador: GeoJSON fecha como JSON válido com `"truncado": true`, `exportados` e `solicitados`; CSV levanta erro e a conexão cai. O CSV continua em 50.000 (2,6 s medidos). Testado localmente, inclusive com relógio simulado. **Depende de você dar o push; depois é preciso refazer SP 50.000 (esperado: 400) e SP 20.000.**
+
+### Cabeçalhos de cache (segunda chamada à mesma URL)
+| Rota | Resultado |
+|---|---|
+| `manifest`, `busca`, `busca/preview`, `municipio/{ibge}/resumo`, `municipios`, `municipios/mapa`, `mudancas`, `imovel/{cod}` | MISS e depois **HIT** (`s-maxage=86400, stale-while-revalidate=604800` enviado pela aplicação) |
+| `exportar` | sempre MISS, por decisão: um GeoJSON truncado com 200 ficaria um dia no CDN |
+| Páginas `/mapa`, `/dicionario`, `/privacidade` | estáticas: PRERENDER e depois HIT |
+| Páginas `/`, `/imovel/{cod}`, `/explorar`, `/mudancas`, `/economia` | dinâmicas, sem cache (`private, no-store`): home 0,25 a 1,1 s; ficha 0,64 a 1,2 s |
+
+O cliente vê só `Cache-Control: public`: a Vercel consome `s-maxage` e `stale-while-revalidate` no CDN e não os repassa. Quem prova o cache é `X-Vercel-Cache` e `Age`. Nenhum ajuste de `s-maxage` foi necessário. Um HIT isolado do `manifest` e do `municipios` levou 0,28 a 0,43 s (variação de borda; os outros HIT ficaram em 55 a 110 ms) e não foi investigado.
+
+### Decisão: otimização dos ~880 MB dos atributos
+**Recomendação: não fazer agora.**
+- A latência da ficha quase não depende do tamanho do arquivo: 60× mais linhas custam +56%, e MG (o maior) fica em p50 592 ms. O custo é fixo por pedido (borda, função em `iad1`, rodapé do Parquet e leituras Range ao Hugging Face).
+- Quem repete uma consulta recebe do CDN em cerca de 10 ms; o que a otimização atacaria é só o MISS.
+- A coluna `geometria_disponivel` poupa uma leitura por ficha, mas RJ (sem checagem de geometria) não saiu mais rápido que DF (com checagem): o ganho não aparece nos números.
+- O problema real que as medições acharam foi outro (exportação de GeoJSON), e já tem correção.
+- Se um dia valer a pena, a versão barata é só reduzir `ROW_GROUP_SIZE` dos atributos (hoje 20.000 linhas; uma ficha de SP lê 4,8 MB). Não medi o efeito na Vercel, então é hipótese; mudaria a banda lida do Hugging Face, não o formato da API.
+
+### Não medido
+Memória da função; cold start real; mais de 4 acessos simultâneos; limites do plano Hobby (cotas de banda e de tempo de função); clientes fora do Brasil; efeito de mover a função para outra região (a função está em `iad1`, o cliente e o edge em São Paulo); os 3 PMTiles servidos pelo Hugging Face ao navegador.
