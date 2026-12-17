@@ -4,6 +4,7 @@ import json
 import duckdb
 
 from . import config
+from .indicators import LIMITE_MODULOS_FISCAIS, PISO_RL
 
 SAIDA = config.DATA_DIR / "out"
 NACIONAL = (SAIDA / "atributos" / "*" / "part.parquet").as_posix()
@@ -54,6 +55,25 @@ def markdown(con, campos: list[dict]) -> str:
     for c in campos:
         md.append(f"| `{c['campo']}` | {', '.join(c['tabelas'])} | {c['tipo']} | {c['fonte']} | "
                   f"{c['descricao']} | {c['exemplo']} |")
+    v, f, n = con.execute(
+        f"SELECT count(*) FILTER (WHERE possivel_deficit_rl), count(*) FILTER (WHERE NOT possivel_deficit_rl), "
+        f"count(*) FILTER (WHERE possivel_deficit_rl IS NULL) FROM read_parquet('{NACIONAL}')"
+    ).fetchall()[0]
+    md += [
+        "", "## Fórmula de `possivel_deficit_rl`", "",
+        "> **Indicador preliminar baseado em dados declaratórios.** Usa piso conservador de 20% da área e "
+        "não substitui análise ambiental nem diferencia biomas (na Amazônia Legal a exigência de RL é maior). "
+        "Não é conclusão jurídica sobre o imóvel.", "",
+        f"- `RL declarada` = `area_reserva_legal_proposta` + `area_reserva_legal_averbada` + "
+        f"`area_reserva_legal_aprovada_nao_averbada` (o que for nulo conta zero; nula se as três forem nulas). "
+        f"Somar nunca aponta déficit onde a soma o cobre; a fonte não traz coluna de \"RL a recompor\".",
+        f"- `possivel_deficit_rl` = `modulos_fiscais > {LIMITE_MODULOS_FISCAIS}` **e** "
+        f"`RL declarada < {PISO_RL:.0%} × area_do_imovel`.",
+        "- Nulo se faltar `modulos_fiscais`, `area_do_imovel` (ou ela for 0) ou toda a RL.",
+        "- Unidades presumidas em hectares (a confirmar); a fórmula só compara áreas entre si.", "",
+        "| Valor | Imóveis |", "|---|---:|",
+        f"| verdadeiro | {v} |", f"| falso | {f} |", f"| nulo | {n} |",
+    ]
     for coluna in CATEGORICOS:
         md += ["", f"## Valores de `{coluna}`", "", "| Valor | Imóveis |", "|---|---:|"]
         for valor, n in con.execute(

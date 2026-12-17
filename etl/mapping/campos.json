@@ -21,6 +21,7 @@
   "area_pousio": {"fonte": "CSV", "descricao": "Área em pousio. Unidade presumida: hectares."},
   "solicitacao_adesao_pra": {"fonte": "CSV", "descricao": "Se há solicitação de adesão ao Programa de Regularização Ambiental, como na fonte: Sim ou Nao."},
   "adesao_pra": {"fonte": "derivado", "origem": "solicitacao_adesao_pra", "descricao": "Mesmo dado em booleano. Indica solicitação de adesão, não adesão concluída."},
+  "possivel_deficit_rl": {"fonte": "derivado", "origem": "modulos_fiscais, area_do_imovel, area_reserva_legal_*", "descricao": "Indicador preliminar baseado em dados declaratórios: verdadeiro se o imóvel tem mais de 4 módulos fiscais e a RL declarada (proposta + averbada + aprovada não averbada) é menor que 20% da área. Nulo se faltar dado. Piso conservador; não substitui análise ambiental nem diferencia biomas. Fórmula na seção abaixo."},
   "latitude": {"fonte": "CSV", "descricao": "Latitude do imóvel, em graus. Sistema de referência não informado na fonte (a confirmar)."},
   "longitude": {"fonte": "CSV", "descricao": "Longitude do imóvel, em graus. Sistema de referência não informado na fonte (a confirmar)."},
   "data_inscricao": {"fonte": "CSV", "descricao": "Data e hora da inscrição do imóvel no CAR. UTC (a fonte traz horário de Brasília). No WFS: dat_criacao."},

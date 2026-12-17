@@ -6,7 +6,7 @@ import duckdb
 import httpx
 import pytest
 
-from car_etl import download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
+from car_etl import indicators, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
 from car_etl.normalize import cod_car_norm
 
 PEQUENA = "DF-5300108-0000AE7221F4458582BE077E36495213"
@@ -168,3 +168,31 @@ def test_geoparquet_corrige_geometria_invalida(tmp_path):
     saida = (tmp_path / "g.parquet").as_posix()
     duckdb.sql("INSTALL spatial; LOAD spatial")
     assert duckdb.sql(f"select ST_IsValid(geometry), ST_Area(geometry) > 0 from '{saida}'").fetchall() == [(True, True)]
+
+
+@pytest.mark.parametrize("mf, area, prop, averb, aprov, esperado", [
+    (5.0, 100.0, 10.0, None, None, True),     # >4 MF e RL de 10% (<20%)
+    (5.0, 100.0, 20.0, None, None, False),    # exatamente 20% não é déficit
+    (5.0, 100.0, 5.0, 10.0, 4.0, True),       # soma das três = 19 (<20): déficit
+    (4.0, 100.0, 0.0, 0.0, 0.0, False),       # 4 MF não passa de 4
+    (5.0, 100.0, 0.0, 0.0, 0.0, True),        # sem RL declarada (zero), grande
+    (5.0, 100.0, None, None, None, None),     # sem dado de RL: nulo
+    (None, 100.0, 0.0, 0.0, 0.0, None),       # sem módulos fiscais: nulo
+    (5.0, 0.0, 0.0, 0.0, 0.0, None),          # área zero: nulo
+    (5.0, 100.0, None, 25.0, None, False),    # só a averbada já cobre 20%
+])
+def test_possivel_deficit_rl(mf, area, prop, averb, aprov, esperado):
+    con = duckdb.connect()
+    con.execute("CREATE TABLE t (modulos_fiscais DOUBLE, area_do_imovel DOUBLE, area_reserva_legal_proposta DOUBLE, "
+                "area_reserva_legal_averbada DOUBLE, area_reserva_legal_aprovada_nao_averbada DOUBLE)")
+    con.execute("INSERT INTO t VALUES (?, ?, ?, ?, ?)", [mf, area, prop, averb, aprov])
+    assert con.execute(f"SELECT {indicators.DEFICIT_RL_SQL} FROM t").fetchall()[0][0] is esperado
+
+
+def test_indicators_recalcula_particao_e_e_idempotente(tmp_path):
+    p = tmp_path / "uf=XX" / "part.parquet"
+    p.parent.mkdir()
+    duckdb.sql(f"COPY (SELECT 'a' AS cod_car_norm, 5.0 AS modulos_fiscais, 100.0 AS area_do_imovel, 1.0 AS area_reserva_legal_proposta, "
+               f"0.0 AS area_reserva_legal_averbada, 0.0 AS area_reserva_legal_aprovada_nao_averbada) TO '{p.as_posix()}' (FORMAT parquet)")
+    assert indicators.recalcular(p) == {"verdadeiro": 1, "falso": 0, "nulo": 0}
+    assert indicators.recalcular(p) == {"verdadeiro": 1, "falso": 0, "nulo": 0}

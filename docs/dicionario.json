@@ -319,6 +319,17 @@
     "descricao": "Mesmo valor, usado no filtro 'analisado desde'. Não significa que o imóvel foi analisado: depende só da data de alteração da condição."
   },
   {
+    "campo": "possivel_deficit_rl",
+    "tabelas": [
+      "atributos"
+    ],
+    "tipo": "BOOLEAN",
+    "exemplo": "False",
+    "fonte": "derivado",
+    "origem": "modulos_fiscais, area_do_imovel, area_reserva_legal_*",
+    "descricao": "Indicador preliminar baseado em dados declaratórios: verdadeiro se o imóvel tem mais de 4 módulos fiscais e a RL declarada (proposta + averbada + aprovada não averbada) é menor que 20% da área. Nulo se faltar dado. Piso conservador; não substitui análise ambiental nem diferencia biomas. Fórmula na seção abaixo."
+  },
+  {
     "campo": "cod_imovel",
     "tabelas": [
       "geometria"

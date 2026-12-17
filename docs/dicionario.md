@@ -37,6 +37,7 @@
 | `condicao_norm` | atributos, geometria | VARCHAR | derivado | Condição agrupada em categorias. Agrupamento feito pelo projeto, não pela fonte. | aguardando_analise |
 | `adesao_pra` | atributos | BOOLEAN | derivado | Mesmo dado em booleano. Indica solicitação de adesão, não adesão concluída. | True |
 | `analisado_em` | atributos | TIMESTAMP WITH TIME ZONE | derivado | Mesmo valor, usado no filtro 'analisado desde'. Não significa que o imóvel foi analisado: depende só da data de alteração da condição. | None |
+| `possivel_deficit_rl` | atributos | BOOLEAN | derivado | Indicador preliminar baseado em dados declaratórios: verdadeiro se o imóvel tem mais de 4 módulos fiscais e a RL declarada (proposta + averbada + aprovada não averbada) é menor que 20% da área. Nulo se faltar dado. Piso conservador; não substitui análise ambiental nem diferencia biomas. Fórmula na seção abaixo. | False |
 | `cod_imovel` | geometria | VARCHAR | WFS | Código do imóvel como vem no WFS. Igual a cod_car_norm. | DF-5300108-0000AE7221F4458582BE077E36495213 |
 | `status_imovel` | geometria | VARCHAR | WFS | Situação do cadastro (AT, PE, SU, CA; no histórico também RE). Equivale a situacao_cadastro. | AT |
 | `dat_criacao` | geometria | TIMESTAMP WITH TIME ZONE | WFS | Data e hora de criação do cadastro, em UTC. Equivale a data_inscricao. | 2019-05-14 22:30:08.576000+00:00 |
@@ -47,6 +48,21 @@
 | `m_fiscal` | geometria | DOUBLE | WFS | Módulos fiscais. Equivale a modulos_fiscais. | 1.9609 |
 | `tipo_imovel` | geometria | VARCHAR | WFS | Tipo do imóvel. Equivale a tipo_imovel_rural. | IRU |
 | `geometry` | geometria | VARCHAR | WFS | Contorno do imóvel (MultiPolygon, EPSG:4674, ordem lon/lat). Existe só para as UFs coletadas. | MULTIPOLYGON (((-47.79738734 -15.96258249, -47.79639143 -15. |
+
+## Fórmula de `possivel_deficit_rl`
+
+> **Indicador preliminar baseado em dados declaratórios.** Usa piso conservador de 20% da área e não substitui análise ambiental nem diferencia biomas (na Amazônia Legal a exigência de RL é maior). Não é conclusão jurídica sobre o imóvel.
+
+- `RL declarada` = `area_reserva_legal_proposta` + `area_reserva_legal_averbada` + `area_reserva_legal_aprovada_nao_averbada` (o que for nulo conta zero; nula se as três forem nulas). Somar nunca aponta déficit onde a soma o cobre; a fonte não traz coluna de "RL a recompor".
+- `possivel_deficit_rl` = `modulos_fiscais > 4` **e** `RL declarada < 20% × area_do_imovel`.
+- Nulo se faltar `modulos_fiscais`, `area_do_imovel` (ou ela for 0) ou toda a RL.
+- Unidades presumidas em hectares (a confirmar); a fórmula só compara áreas entre si.
+
+| Valor | Imóveis |
+|---|---:|
+| verdadeiro | 200918 |
+| falso | 8041312 |
+| nulo | 31428 |
 
 ## Valores de `situacao_cadastro`
 

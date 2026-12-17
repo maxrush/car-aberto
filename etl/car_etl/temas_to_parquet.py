@@ -12,6 +12,7 @@ from pathlib import Path
 import duckdb
 
 from . import config
+from .indicators import DEFICIT_RL_SQL
 from .normalize import CHAVE_CONDICAO_SQL, COD_REGEX, MAPA_CONDICAO
 
 FUSO = "America/Sao_Paulo"
@@ -71,11 +72,12 @@ def converter(csv: Path, destino: Path, staging: Path) -> dict:
         SELECT a.registro_car AS cod_car_norm, a.* REPLACE (__UTC__),
                coalesce(m.condicao_norm, 'outro') AS condicao_norm,
                CASE a.solicitacao_adesao_pra WHEN 'Sim' THEN true WHEN 'Nao' THEN false END AS adesao_pra,
-               a.data_alteracao_condicao_cadastro AT TIME ZONE '__FUSO__' AS analisado_em
+               a.data_alteracao_condicao_cadastro AT TIME ZONE '__FUSO__' AS analisado_em,
+               __DEFICIT__ AS possivel_deficit_rl
         FROM atual a
         LEFT JOIN mapa m
           ON m.condicao_original = __CHAVE__
-    """.replace("__UTC__", utc).replace("__CHAVE__", CHAVE_CONDICAO_SQL.format(col="a.condicao_cadastro")).replace("__FUSO__", FUSO))
+    """.replace("__UTC__", utc).replace("__CHAVE__", CHAVE_CONDICAO_SQL.format(col="a.condicao_cadastro")).replace("__FUSO__", FUSO).replace("__DEFICIT__", DEFICIT_RL_SQL))
 
     sem_mapa = con.execute(
         "SELECT condicao_cadastro, count(*) FROM imoveis WHERE condicao_norm = 'outro' GROUP BY 1"
