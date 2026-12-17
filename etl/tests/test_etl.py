@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import httpx
 import pytest
 
-from car_etl import index_codes, indicators, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
+from car_etl import index_codes, indicators, manifest, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
 from car_etl.normalize import cod_car_norm
 
 PEQUENA = "DF-5300108-0000AE7221F4458582BE077E36495213"
@@ -216,3 +216,24 @@ def test_index_codes_localiza_abrindo_um_bloco_so(tmp_path):
     assert info["linhas"] == 12
     assert index_codes.localizar_por_hex(linhas[7][2][11:].lower(), tmp_path / "indice" / "codigos.parquet") == [
         {"hex": linhas[7][2][11:], "uf": "SP", "codigo_ibge": 3509503}]
+
+
+def test_manifest_gera_valida_e_detecta_adulteracao(tmp_path):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    (raw / "wfs" / "df").mkdir(parents=True)
+    (out / "atributos" / "uf=DF").mkdir(parents=True)
+    (raw / "wfs" / "df" / "meta.json").write_text(json.dumps({"total": 2}))
+    (raw / "temas.meta.json").write_text(json.dumps({
+        "url": "https://x/y.csv", "bytes": 10, "etag": '"abc"', "last_modified": "Tue, 15 Dec 2026 16:40:15 GMT",
+        "baixado_em": "2026-12-16T19:50:57+00:00"}))
+    part = out / "atributos" / "uf=DF" / "part.parquet"
+    duckdb.sql(f"COPY (SELECT * FROM range(2) t(x)) TO '{part.as_posix()}' (FORMAT parquet)")
+    m = manifest.gerar(raw, out)
+    assert (m["versao"], m["contagens"]["imoveis_atributos"], m["fontes"]["wfs_sicar"]["total_por_uf"]) == ("2026-12", 2, {"df": 2})
+    assert manifest.validar(out) == []
+    duckdb.sql(f"COPY (SELECT * FROM range(3) t(x)) TO '{part.as_posix()}' (FORMAT parquet)")  # adulterado
+    (out / "sobra.txt").write_text("x")
+    erros = manifest.validar(out)
+    assert any("atributos/uf=DF/part.parquet" in e for e in erros) and "fora do manifest: sobra.txt" in erros
+    part.unlink()
+    assert "ausente: atributos/uf=DF/part.parquet" in manifest.validar(out)
