@@ -346,7 +346,7 @@
     "/busca/preview": {
       "get": {
         "summary": "Prévia antes do download: contagem e tamanho estimado",
-        "description": "Mesmos filtros de `/busca`. Devolve o total e o tamanho estimado em CSV e GeoJSON, comparado à base inteira. A estimativa usa uma amostra sistemática de até 300 linhas reais do recorte (o CSV ficou a menos de 0,5% do real nos testes). O GeoJSON usa o tamanho médio das geometrias do município e só existe para UFs com geometria coletada.",
+        "description": "Mesmos filtros de `/busca`. Devolve o total e o tamanho estimado em CSV e GeoJSON, comparado à base inteira. A estimativa usa uma amostra sistemática de até 600 linhas reais do recorte (o CSV ficou a menos de 0,5% do real nos testes). O GeoJSON usa o tamanho médio das geometrias do município e só existe para UFs com geometria coletada.",
         "parameters": [
           {
             "name": "uf",
@@ -586,6 +586,198 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exportar": {
+      "get": {
+        "summary": "Exportar o recorte em CSV ou GeoJSON",
+        "description": "Mesmos filtros de `/busca`. Baixa as primeiras `limite` linhas do recorte, em stream. GeoJSON só para UFs com geometria coletada (hoje DF, SP e AC); coordenadas com 6 casas decimais; imóvel sem geometria sai com `geometry: null`. Com `medir=true` devolve o tamanho real do arquivo (gera sem enviar) e o erro da estimativa de `/busca/preview`.",
+        "parameters": [
+          {
+            "name": "uf",
+            "in": "query",
+            "description": "Sigla da UF. Informe uf ou mun (a busca lê uma UF por vez). UFs com mais de 1 milhão de imóveis (BA, MG) exigem mun.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "AC"
+          },
+          {
+            "name": "mun",
+            "in": "query",
+            "description": "Código IBGE do município (7 dígitos). Deriva a UF.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1000000,
+              "maximum": 9999999
+            },
+            "example": 3509502
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Tipo do imóvel",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IRU",
+                "AST",
+                "PCT"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Situação do cadastro (AT, PE, SU, CA...)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "AT"
+          },
+          {
+            "name": "condicao",
+            "in": "query",
+            "description": "Condição normalizada (condicao_norm)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "aguardando_analise",
+                "em_analise",
+                "analisado_conforme",
+                "analisado_pendencias",
+                "revisado_aguardando_aceite",
+                "retificacao",
+                "cancelado",
+                "outro"
+              ]
+            }
+          },
+          {
+            "name": "area_min",
+            "in": "query",
+            "description": "Área mínima (hectares presumidos, a confirmar)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "area_max",
+            "in": "query",
+            "description": "Área máxima (hectares presumidos, a confirmar)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mf_min",
+            "in": "query",
+            "description": "Módulos fiscais, mínimo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mf_max",
+            "in": "query",
+            "description": "Módulos fiscais, máximo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "analisado_desde",
+            "in": "query",
+            "description": "Imóveis com data de análise (analisado_em) a partir desta data, AAAA-MM-DD (UTC)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-11-01"
+          },
+          {
+            "name": "deficit_rl",
+            "in": "query",
+            "description": "Indicador preliminar possivel_deficit_rl (imóveis com valor nulo ficam fora de true e de false)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "pra",
+            "in": "query",
+            "description": "Solicitação de adesão ao PRA",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "geojson"
+              ],
+              "default": "csv"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50000,
+              "default": 10000
+            },
+            "description": "Máximo de linhas."
+          },
+          {
+            "name": "medir",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Só mede o tamanho real."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivo. Cabeçalhos `x-car-total-encontrado` e `x-car-total-exportado`. Com `medir=true`, JSON com `tamanho_real_bytes`, `tamanho_estimado_bytes`, `erro_estimativa`, `fracao_da_base`.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/geo+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }

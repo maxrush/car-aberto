@@ -346,28 +346,23 @@ def test_index_codes_acha_codigo_com_municipio_ou_uf_divergente(tmp_path):
     assert index_codes.localizar("SP-3509502-" + "D" * 32, atributos, div)["encontrado"] is False
 
 
-def test_resumo_traz_tamanho_medio_do_geojson_por_municipio(tmp_path):
-    atrib = tmp_path / "atributos" / "uf=DF"
-    geom = tmp_path / "geom" / "uf=df"
-    atrib.mkdir(parents=True)
-    geom.mkdir(parents=True)
-    con = duckdb.connect()
-    con.execute("INSTALL spatial; LOAD spatial")
-    cods = [f"DF-5300108-{i:032X}" for i in range(2)] + [f"DF-5300109-{i:032X}" for i in range(2)]
-    ibges = [5300108, 5300108, 5300109, 5300109]
-    con.execute("CREATE TABLE a (cod_car_norm VARCHAR, uf VARCHAR, codigo_ibge INTEGER, municipio VARCHAR, situacao_cadastro VARCHAR, "
-                "condicao_norm VARCHAR, area_do_imovel DOUBLE, analisado_em TIMESTAMPTZ, possivel_deficit_rl BOOLEAN, adesao_pra BOOLEAN, "
-                "latitude DOUBLE, longitude DOUBLE)")
-    for c, i in zip(cods, ibges):
-        con.execute("INSERT INTO a VALUES (?, 'DF', ?, 'X', 'AT', 'em_analise', 1.0, NULL, NULL, NULL, -15.8, -47.9)", [c, i])
-    con.execute(f"COPY a TO '{(atrib / 'part.parquet').as_posix()}' (FORMAT parquet)")
-    # município 5300108: quadrado pequeno (2 polígonos iguais); 5300109: nulo (sem geometria)
-    quad = "POLYGON((-47.9 -15.8, -47.8 -15.8, -47.8 -15.7, -47.9 -15.7, -47.9 -15.8))"
-    con.execute("CREATE TABLE g (cod_car_norm VARCHAR, geometry GEOMETRY('EPSG:4674'))")
-    con.execute("INSERT INTO g VALUES (?, ST_GeomFromText(?)), (?, ST_GeomFromText(?)), (?, NULL), (?, NULL)", [cods[0], quad, cods[1], quad, cods[2], cods[3]])
-    con.execute(f"COPY g TO '{(geom / 'imoveis.parquet').as_posix()}' (FORMAT parquet)")
-    resumo_municipios.gerar(tmp_path / "atributos", tmp_path / "m" / "r.parquet", "2026-12-15T16:40:15+00:00", tmp_path / "geom")
-    linhas = dict(duckdb.sql(f"select codigo_ibge, geojson_bytes_medio from '{(tmp_path / 'm' / 'r.parquet').as_posix()}'").fetchall())
-    esperado = len(json.dumps({"type": "Polygon", "coordinates": [[[-47.9, -15.8], [-47.8, -15.8], [-47.8, -15.7], [-47.9, -15.7], [-47.9, -15.8]]]},
-                              separators=(",", ":")))
-    assert linhas[5300108] == esperado and linhas[5300109] is None
+def test_geoparquet_usa_blocos_pequenos_com_estatisticas_disjuntas(tmp_path, monkeypatch):
+    # Blocos grandes obrigavam o site a decodificar ~90 MB para exportar um município (21 s). O mínimo do DuckDB é 2048.
+    monkeypatch.setattr(geom_to_geoparquet, "LINHAS_POR_BLOCO", 2048)
+    poligono = {"type": "Polygon", "coordinates": [[[-47.9, -15.8], [-47.8, -15.8], [-47.8, -15.7], [-47.9, -15.7], [-47.9, -15.8]]]}
+    feicoes = [{"type": "Feature", "id": f"sicar.{i}", "geometry": {"type": "MultiPolygon", "coordinates": [poligono["coordinates"]]},
+                "properties": {"cod_imovel": f"DF-5300108-{i:032X}", "status_imovel": "AT", "dat_criacao": "2026-01-01T00:00:00Z",
+                               "data_atualizacao": "2026-01-01T00:00:00Z", "area": 1.0, "condicao": "Aguardando análise", "uf": "DF",
+                               "municipio": "X", "cod_municipio_ibge": 5300108, "m_fiscal": 1.0, "tipo_imovel": "IRU"}} for i in range(5000)]
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "page_0001.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feicoes}), encoding="utf-8")
+    (raw / "meta.json").write_text(json.dumps({"total": 5000}))
+    destino = tmp_path / "g.parquet"
+    geom_to_geoparquet.converter(raw, destino)
+    import pyarrow.parquet as pq
+    meta = pq.ParquetFile(destino).metadata
+    assert meta.num_row_groups >= 2
+    col = next(i for i in range(meta.num_columns) if meta.row_group(0).column(i).path_in_schema == "cod_car_norm")
+    faixas = [(meta.row_group(g).column(col).statistics.min, meta.row_group(g).column(col).statistics.max) for g in range(meta.num_row_groups)]
+    assert all(a[1] < b[0] for a, b in zip(faixas, faixas[1:]))

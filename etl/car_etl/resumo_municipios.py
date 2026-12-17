@@ -4,7 +4,6 @@
 `analisados_ultimo_mes` conta imóveis com `analisado_em` nos 30 dias anteriores à data da versão do
 CSV (Last-Modified), e não à data de hoje, para o resultado ser reproduzível.
 `por_status` e `por_condicao_norm` são objetos JSON em texto (contagem por valor).
-`geojson_bytes_medio`: tamanho médio da geometria em GeoJSON (6 casas decimais), nulo sem geometria coletada.
 `latitude_mediana`/`longitude_mediana`: mediana das coordenadas do CSV (sistema de referência a
 confirmar), só para posicionar o município no mapa.
 """
@@ -18,25 +17,13 @@ import duckdb
 from . import config
 
 
-def gerar(atributos: Path, destino: Path, referencia_utc: str, geom: Path | None = None) -> dict:
+def gerar(atributos: Path, destino: Path, referencia_utc: str) -> dict:
     con = duckdb.connect()
     con.execute("SET TimeZone = 'UTC'")
-    # Tamanho médio da geometria em GeoJSON (coordenadas com 6 casas, como o exportador do site) por município,
-    # só onde há geometria coletada. Serve à estimativa de tamanho antes do download.
-    con.execute("CREATE TABLE medias (codigo_ibge INTEGER, geojson_bytes_medio DOUBLE)")
-    if geom is not None and any(geom.glob("uf=*/imoveis.parquet")):
-        con.execute("INSTALL spatial; LOAD spatial")
-        con.execute(
-            f"INSERT INTO medias SELECT a.codigo_ibge::INTEGER, "
-            f"avg(length(regexp_replace(ST_AsGeoJSON(g.geometry), '(\\d+\\.\\d{{6}})\\d+', '\\1', 'g'))) "
-            f"FROM read_parquet('{geom.as_posix()}/uf=*/imoveis.parquet') g "
-            f"JOIN read_parquet('{atributos.as_posix()}/uf=*/part.parquet') a USING (cod_car_norm) "
-            f"WHERE g.geometry IS NOT NULL GROUP BY 1"
-        )
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_suffix(".tmp")
     con.execute(
-        f"""COPY (SELECT r.*, m.geojson_bytes_medio FROM (
+        f"""COPY (
           SELECT codigo_ibge::INTEGER AS codigo_ibge, any_value(uf) AS uf, mode(municipio) AS municipio,
                  count(*) AS total_imoveis,
                  to_json(histogram(situacao_cadastro)) AS por_status,
@@ -48,7 +35,7 @@ def gerar(atributos: Path, destino: Path, referencia_utc: str, geom: Path | None
                  count(*) FILTER (WHERE adesao_pra) AS adesao_pra,
                  median(latitude) AS latitude_mediana, median(longitude) AS longitude_mediana
           FROM read_parquet('{atributos.as_posix()}/uf=*/part.parquet')
-          GROUP BY codigo_ibge) r LEFT JOIN medias m USING (codigo_ibge) ORDER BY codigo_ibge
+          GROUP BY codigo_ibge ORDER BY codigo_ibge
         ) TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)"""
     )
     tmp.replace(destino)
@@ -62,11 +49,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--atributos", type=Path, default=config.DATA_DIR / "out" / "atributos")
     ap.add_argument("--destino", type=Path, default=config.DATA_DIR / "out" / "municipios" / "resumo.parquet")
-    ap.add_argument("--geom", type=Path, default=config.DATA_DIR / "out" / "geom")
     ap.add_argument("--meta", type=Path, default=config.DATA_DIR / "raw" / "temas.meta.json")
     args = ap.parse_args()
     ref = parsedate_to_datetime(json.loads(args.meta.read_text(encoding="utf-8"))["last_modified"]).isoformat()
-    r = gerar(args.atributos, args.destino, ref, args.geom)
+    r = gerar(args.atributos, args.destino, ref)
     print(r, "referência", ref)
 
 

@@ -1,6 +1,7 @@
 import { CONDICOES as TEXTO_CONDICAO } from "@/lib/condicoes";
 import { UFS } from "@/lib/codigo";
 import { formatarBytes, listarMunicipios, previa } from "@/lib/explorar";
+import { LIMITE_MAXIMO, LIMITE_PADRAO, limiteDe, medirBytes } from "@/lib/exportar";
 import { filtros } from "@/lib/handlers";
 import { ErroApi } from "@/lib/http";
 
@@ -17,8 +18,20 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
 
   let resultado: Awaited<ReturnType<typeof previa>> | null = null;
   let erro: string | null = null;
+  let real: { formato: string; bytes: number; estimado: number | null; ms: number } | null = null;
+  let limite = LIMITE_PADRAO;
   if (uf) {
-    try { resultado = await previa(filtros(usp)); }
+    try {
+      const filtro = filtros(usp);
+      limite = limiteDe(usp);
+      resultado = await previa(filtro, undefined, limite);
+      const medir = q.medir === "csv" || q.medir === "geojson" ? q.medir : null;
+      if (medir) {
+        const t = Date.now();
+        const bytes = await medirBytes(filtro, medir, limite);
+        real = { formato: medir, bytes, estimado: medir === "csv" ? resultado.tamanho_estimado_bytes.csv : resultado.tamanho_estimado_bytes.geojson, ms: Date.now() - t };
+      }
+    }
     catch (e) { if (e instanceof ErroApi) erro = `${e.message} ${e.detalhe ?? ""}`; else throw e; }
   }
   const v = (k: string) => q[k] ?? "";
@@ -77,6 +90,7 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
             <option value="">Tanto faz</option><option value="true">Sim</option><option value="false">Não</option>
           </select>
         </label>
+        <label>Máximo de linhas no arquivo (até {LIMITE_MAXIMO.toLocaleString("pt-BR")})<input name="limite" inputMode="numeric" defaultValue={v("limite") || LIMITE_PADRAO} /></label>
         <div><button type="submit">Aplicar</button> <a href="/explorar">Limpar</a></div>
       </form>
 
@@ -88,6 +102,7 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
           <p className="grande"><strong>{resultado.total.toLocaleString("pt-BR")}</strong> imóveis</p>
           <table className="ficha">
             <tbody>
+              <tr><th scope="row">Linhas no arquivo</th><td>{resultado.exportados.toLocaleString("pt-BR")}{resultado.exportados < resultado.total ? ` de ${resultado.total.toLocaleString("pt-BR")} (limite de linhas)` : ""}</td></tr>
               <tr><th scope="row">Tamanho estimado em CSV</th><td>{formatarBytes(resultado.tamanho_estimado_bytes.csv)}</td></tr>
               <tr><th scope="row">Tamanho estimado em GeoJSON</th><td>{resultado.tamanho_estimado_bytes.geojson === null ? "Indisponível (sem geometria coletada para esta UF)" : formatarBytes(resultado.tamanho_estimado_bytes.geojson)}</td></tr>
               <tr><th scope="row">Base inteira (CSV da fonte)</th><td>{formatarBytes(resultado.comparacao.base_nacional_csv_bytes)}</td></tr>
@@ -96,6 +111,30 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
           </table>
           <p className="dica">Estimativa a partir de {resultado.amostra} linhas reais do recorte.</p>
           {resultado.avisos.map((a) => <div className="aviso" key={a}>{a}</div>)}
+
+          <h2>Baixar</h2>
+          {(() => {
+            const p = new URLSearchParams(usp); p.delete("medir");
+            const dl = (fmt: string) => `/api/v1/exportar?${new URLSearchParams([...p.entries(), ["formato", fmt]])}`;
+            const med = (fmt: string) => `/explorar?${new URLSearchParams([...p.entries(), ["medir", fmt]])}`;
+            const temGeo = resultado.tamanho_estimado_bytes.geojson !== null;
+            return (
+              <p>
+                <a className="botao" href={dl("csv")}>Baixar CSV</a>{" "}
+                {temGeo && <a className="botao" href={dl("geojson")}>Baixar GeoJSON</a>}{" "}
+                <span className="dica">Medir o tamanho real: <a href={med("csv")}>CSV</a>{temGeo && <>, <a href={med("geojson")}>GeoJSON</a></>} (gera o arquivo sem baixar)</span>
+              </p>
+            );
+          })()}
+          {real && (
+            <table className="ficha" aria-label="Tamanho real">
+              <tbody>
+                <tr><th scope="row">Tamanho real em {real.formato === "csv" ? "CSV" : "GeoJSON"}</th><td><strong>{formatarBytes(real.bytes)}</strong> ({real.bytes.toLocaleString("pt-BR")} bytes, gerado em {(real.ms / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s)</td></tr>
+                {real.estimado !== null && <tr><th scope="row">Estimativa errou em</th><td>{(Math.abs(real.estimado - real.bytes) / real.bytes * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</td></tr>}
+                <tr><th scope="row">Base inteira</th><td>{formatarBytes(resultado.comparacao.base_nacional_csv_bytes)}: este arquivo é {(real.bytes / resultado.comparacao.base_nacional_csv_bytes * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 })}% dela</td></tr>
+              </tbody>
+            </table>
+          )}
         </section>
       )}
     </>

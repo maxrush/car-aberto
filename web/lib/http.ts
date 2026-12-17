@@ -1,5 +1,5 @@
 export const CACHE = "public, s-maxage=86400, stale-while-revalidate=604800";
-const CORS = { "access-control-allow-origin": "*" };
+export const CORS = { "access-control-allow-origin": "*" };
 
 export function json(corpo: unknown, status = 200, cache = true): Response {
   const texto = JSON.stringify(corpo, (_, v) => (typeof v === "bigint" ? Number(v) : v));

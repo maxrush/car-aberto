@@ -12,6 +12,8 @@ import duckdb
 from . import config
 from .normalize import CHAVE_CONDICAO_SQL, MAPA_CONDICAO, cod_car_norm
 
+LINHAS_POR_BLOCO = 5000
+
 
 def converter(raw: Path, destino: Path) -> dict:
     meta = json.loads((raw / "meta.json").read_text(encoding="utf-8"))
@@ -64,7 +66,9 @@ def converter(raw: Path, destino: Path) -> dict:
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_suffix(".tmp")
     con.execute(
-        "COPY (SELECT * FROM final ORDER BY cod_car_norm) TO ? (FORMAT parquet, COMPRESSION zstd)",
+        # Blocos pequenos: o site lê poucos imóveis por vez (ficha, exportação) e só consegue pular blocos inteiros.
+        # Com blocos de ~90 MB (padrão), exportar 2.425 imóveis de SP decodificava 4 blocos e levava 21 s.
+        f"COPY (SELECT * FROM final ORDER BY cod_car_norm) TO ? (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {LINHAS_POR_BLOCO})",
         [str(tmp)],
     )
     tmp.replace(destino)

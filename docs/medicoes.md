@@ -168,3 +168,24 @@ O DuckDB traz o GDAL com driver de **criação** de PMTiles, então não foi pre
 
 - **Leitura:** o critério "abaixo de 1 s" vale em regime quente (0,3 a 0,6 s), **não** vale na primeira consulta de cada UF por instância (3 a 6 s) nem quando a ficha cai num bloco de geometria novo (~2 s). Em função serverless, cada partida a frio paga isso. Cache de CDN só ajuda para código já consultado.
 - **O que mais pesa (hipóteses, não medidas separadamente):** abrir o arquivo (HEAD + rodapé de 512 KB, com redirecionamento do HF para a CDN) e a leitura de `cod_car_norm` de um bloco de 122 mil linhas do GeoParquet (2,4 MB) só para dizer `geometria_disponivel`. Opções: gravar `geometria_disponivel` como coluna dos atributos (some a leitura da geometria, exige reenviar os atributos) e blocos de Parquet menores.
+
+## Exportação CSV/GeoJSON (S3.5) e blocos de geometria
+
+Medido em 17/12/2026, `next start` local lendo `data/out` (disco local, **sem rede**; pela rede o custo de ler blocos grandes seria maior).
+
+- **Estimativa contra o arquivo real** (`/api/v1/busca/preview` x `/api/v1/exportar?medir=true`, amostra de 600 linhas reais por recorte):
+  - **CSV:** erro de 0,1% a 0,4% em 9 recortes (DF, AC, SP, RJ, AM).
+  - **GeoJSON:** erro de 0,1% a 23,6% em 7 recortes (DF, SP, AC), dentro dos 30% do plano. Pior caso: Campinas inteira (2.425 imóveis), −23,6%. O viés vem da cauda longa: poucas geometrias muito grandes dominam os bytes e a amostra as perde; aumentar a amostra de 300 para 600 reduziu o erro do DF de 19% para 8%, mas não o de Campinas.
+  - Primeira tentativa (tamanho médio da geometria por município) **falhou**: erros de −82%, +46% e +79% quando o filtro favorecia imóveis grandes ou pequenos. Foi descartada.
+- **Problema achado:** GeoJSON de Campinas (2.425 imóveis) levava **21 s**, contra 0,14 s do CSV. Causa: os GeoParquet tinham blocos (row groups) de ~90 MB (SP: 4 blocos de 122.880 linhas; DF e AC: 1 bloco só), e ler qualquer imóvel decodifica o bloco inteiro.
+- **Correção no ETL** (`geom_to_geoparquet.py`, `LINHAS_POR_BLOCO = 5000`): SP 78 blocos, AC 11, DF 4. Conteúdo conferido idêntico ao anterior (contagem e hash de código, geometria, condição e área), estatísticas de `cod_car_norm` sem sobreposição, arquivos +0,2% a +1,3%.
+
+| Exportação GeoJSON | Antes | Depois |
+|---|---:|---:|
+| SP, Campinas, 2.425 imóveis (3,24 MB) | 21,0 s | **2,4 s** |
+| SP, capital, até 10.000 | n/m | 1,7 s |
+| DF, 5.000 (5,75 MB) | n/m | 1,0 s |
+| AC, Rio Branco, 5.000 (3,53 MB) | n/m | 1,4 s |
+
+- **Pendente:** os arquivos `geom/` já publicados no Hugging Face ainda são os de blocos grandes (`manifest.json` local foi regenerado e **difere** do publicado até o reenvio de ~277 MB). Reenvio não feito: depende do Fábio.
+- Limites da exportação: padrão 10.000 linhas, máximo 50.000. O tempo na Vercel (limite de duração da função) não foi medido.
