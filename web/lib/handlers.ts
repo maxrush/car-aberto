@@ -11,7 +11,7 @@ async function contexto() {
 }
 
 // ---------- /imovel/{cod} ----------
-export async function imovel(cod: string): Promise<Response> {
+export async function obterImovel(cod: string) {
   const { uf, ibge, cod: codigo } = normalizar(cod);
   const { m, versao, fonteAtributos } = await contexto();
   const procurar = (u: string, i: number) =>
@@ -27,7 +27,7 @@ export async function imovel(cod: string): Promise<Response> {
   if ((m.contagens.ufs_com_geometria as string[]).includes(String(r.uf).toLowerCase())) {
     geometria = (await ler(`geom/uf=${String(r.uf).toLowerCase()}/imoveis.parquet`, { columns: ["cod_car_norm"], filter: { cod_car_norm: codigo } })).length > 0;
   }
-  return json({
+  return {
     cod_car_norm: r.cod_car_norm, uf: r.uf, municipio: r.municipio, codigo_ibge: Number(r.codigo_ibge),
     status: r.situacao_cadastro, condicao: r.condicao_cadastro, condicao_norm: r.condicao_norm,
     tipo_imovel: r.tipo_imovel_rural, area_ha: r.area_do_imovel, modulos_fiscais: r.modulos_fiscais,
@@ -48,7 +48,13 @@ export async function imovel(cod: string): Promise<Response> {
       "Unidades de área presumidas em hectares (a confirmar na documentação oficial).",
     ],
     versao_dados: versao,
-  });
+  };
+}
+
+export type Ficha = Awaited<ReturnType<typeof obterImovel>>;
+
+export async function imovel(cod: string): Promise<Response> {
+  return json(await obterImovel(cod));
 }
 
 // ---------- /busca ----------

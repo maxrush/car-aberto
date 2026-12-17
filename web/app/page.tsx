@@ -1,12 +1,19 @@
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ erro?: string; cod?: string }> }) {
+  const { erro, cod } = await searchParams;
   return (
-    <main style={{ fontFamily: "system-ui", maxWidth: 720, margin: "3rem auto", padding: "0 1rem" }}>
-      <h1>CAR Aberto</h1>
-      <p>Camada leve de dados do Cadastro Ambiental Rural. O site está em construção; a API v1 já responde.</p>
-      <ul>
-        <li><a href="/api-docs">Documentação da API</a></li>
-        <li><a href="/api/v1/manifest">/api/v1/manifest</a></li>
-      </ul>
-    </main>
+    <>
+      <h1>Consulte um imóvel do CAR pelo código</h1>
+      <p>Camada leve sobre os dados públicos do Cadastro Ambiental Rural: ficha do imóvel, filtros e exportação sem baixar a base inteira.</p>
+      <form className="busca" action="/buscar" method="get">
+        <input name="cod" defaultValue={cod ?? ""} placeholder="DF-5300108-0000AE7221F4458582BE077E36495213" aria-label="Código do imóvel no CAR" autoFocus />
+        <button type="submit">Buscar</button>
+      </form>
+      <p className="dica">
+        Formato <span className="mono">UF-IBGE-HASH</span>. Aceita minúsculas, sem hífens, e o hash sem os zeros à esquerda.
+      </p>
+      {erro && <div className="erro" role="alert">{erro}</div>}
+    </>
   );
 }
