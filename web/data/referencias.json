@@ -1,0 +1,28 @@
+{
+  "gerado_em": "2026-12-17T21:19:13+00:00",
+  "wfs_geojson": {
+    "AC": {
+      "bytes": 56265753,
+      "paginas": 7,
+      "imoveis": 63374
+    },
+    "DF": {
+      "bytes": 27476213,
+      "paginas": 3,
+      "imoveis": 21057
+    },
+    "SP": {
+      "bytes": 691878147,
+      "paginas": 48,
+      "imoveis": 475026
+    }
+  },
+  "mapa_medido": {
+    "uf": "DF",
+    "zoom": 12,
+    "bytes_aproximado": 147000,
+    "pedidos": 9,
+    "como": "contagem dos Range dos PMTiles no navegador, em 17/12/2026; sem o mapa de fundo",
+    "nao_ao_vivo": true
+  }
+}

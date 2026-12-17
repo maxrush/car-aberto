@@ -271,3 +271,32 @@ Conferências: toda mudança de área coincide, no mesmo instante, com uma retif
 
 ### Publicação do changelog (S4.2, 17/12/2026)
 `mudancas/changelog_2026-12.parquet` (4.294 bytes) e `.meta.json` copiados para `data/out/mudancas/`, manifest regenerado (37 arquivos, `--validar` ok) e `publish_hf --enviar --verificar`: saída 0, 0 ocorrências do token no log, só `mudancas/` foi enviado (o resto tinha hash idêntico). Conferido: manifest publicado (raiz e `2026-12/`) idêntico ao local; tamanho remoto = local; a API lida direto do Hugging Face (`CAR_DATA_BASE=…/main/2026-12`, sem override) passa nos 7 testes de `/mudancas`. SHA-256 dos arquivos publicados não conferido por download.
+
+## 17/12/2026: medidor de economia (S4.3)
+
+Página `/economia` (`web/lib/economia.ts`). **Não é um contador do uso do site**: não há banco de dados (custo zero), então não há como somar acessos reais. A página mede operações-modelo e compara com a alternativa sem a API.
+
+### Metodologia
+| Item | Como é obtido |
+|---|---|
+| Entregue pela API | Bytes do corpo da resposta (JSON da ficha, CSV do recorte), em UTF-8, antes de compressão do servidor. Medido ao vivo a cada visita. |
+| Lido dos arquivos | Soma dos intervalos (Range) pedidos aos Parquet durante a operação (`medirLeituras`, escopado por medição). Não é tráfego de rede: não depende de a instância estar quente. Fora da conta: o rodapé do Parquet (metadados), lido uma vez por instância. |
+| CSV nacional | `fontes.temas_ambientais_csv.bytes` do manifest: 3.606.715.979 bytes (3,61 GB). |
+| Parquet da UF | Tamanho do arquivo no manifest. Comparação informativa: mostra que a economia contra os nossos próprios arquivos é bem menor que contra a fonte. |
+| WFS | Soma das páginas GeoJSON da coleta (`web/data/referencias.json`, gerado por `python -m car_etl.referencias`): DF 27.476.213 B (3 páginas), AC 56.265.753 B (7), SP 691.878.147 B (48). É o custo de baixar a UF inteira; o WFS aceita filtro por imóvel, então para uma ficha isolada não seria tão caro quanto o CSV. |
+| Mapa | **Registrado, não ao vivo**: 147 KB em 9 pedidos, medido à mão no navegador (DF, zoom 12), gravado como 147.000 B (arredondamento). Os tiles vão do Hugging Face direto ao navegador, sem passar pela API. |
+| Fator | Alternativa ÷ entregue, com 3 algarismos significativos. |
+
+### Resultado (servidor local de produção, dados de `data/out`)
+| Operação | Entregue | Lido dos arquivos | Contra o CSV nacional | Contra a alternativa menor |
+|---|---|---|---|---|
+| Ficha `DF-5300108-0000AE72…` | 1,2 KB | 2,1 MB | cerca de 3.050.000× | Parquet de DF (2 MB): 1.680× |
+| CSV de Campinas (SP, 2.425 imóveis) | 311,5 KB | 688,6 KB | cerca de 11.600× | Parquet de SP (50,2 MB): 161× |
+| Mapa do DF, zoom 12 | 147 KB (registrado) | n/a | n/a | GeoJSON do DF pelo WFS (27,5 MB): 187×; PMTiles do DF (13,5 MB): 92× |
+
+Tempos locais: ficha 270 a 302 ms, recorte 56 ms (**não** são da Vercel; a S4.5 mede de lá).
+
+### Limitações
+- O fator contra o CSV nacional é grande porque a alternativa é baixar tudo; quem usasse o Parquet da UF teria uma economia muito menor.
+- Na ficha do DF, o servidor lê 2,1 MB para devolver 1,2 KB: o DF é pequeno e o arquivo cabe em poucos blocos. É o mesmo ponto da otimização dos atributos (~880 MB), segurada até a medição na Vercel.
+- O WFS não foi comparado em chamada por imóvel (não medido).

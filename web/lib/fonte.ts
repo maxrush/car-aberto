@@ -3,6 +3,7 @@
 import { asyncBufferFromFile, asyncBufferFromUrl, cachedAsyncBuffer, parquetMetadataAsync, parquetReadObjects } from "hyparquet";
 import type { AsyncBuffer, FileMetaData } from "hyparquet";
 import { compressors } from "hyparquet-compressors";
+import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 
 export type Linha = Record<string, any>;
@@ -20,6 +21,31 @@ function localizar(relativo: string): { raiz: string; rel: string } {
   return { raiz: base(), rel: relativo };
 }
 
+// Contagem de bytes lidos dos Parquet, por medição (S4.3). Conta o intervalo pedido a cada leitura de bloco,
+// não o tráfego de rede: o resultado não depende de a instância estar quente. O rodapé do Parquet (metadados),
+// lido uma vez por instância, fica de fora.
+const medicao = new AsyncLocalStorage<{ bytes: number; leituras: number }>();
+
+export async function medirLeituras<T>(f: () => Promise<T>): Promise<{ valor: T; bytes: number; leituras: number }> {
+  const contagem = { bytes: 0, leituras: 0 };
+  const valor = await medicao.run(contagem, f);
+  return { valor, ...contagem };
+}
+
+function contado(file: AsyncBuffer): AsyncBuffer {
+  return {
+    byteLength: file.byteLength,
+    slice(inicio: number, fim?: number) {
+      const c = medicao.getStore();
+      if (c) {
+        c.leituras += 1;
+        c.bytes += Math.min(fim ?? file.byteLength, file.byteLength) - inicio;
+      }
+      return file.slice(inicio, fim);
+    },
+  };
+}
+
 const abertos = new Map<string, Promise<Aberto>>();
 
 export function abrir(relativo: string): Promise<Aberto> {
@@ -31,7 +57,7 @@ export function abrir(relativo: string): Promise<Aberto> {
       const file = /^https?:\/\//.test(b)
         ? cachedAsyncBuffer(await asyncBufferFromUrl({ url: `${b.replace(/\/$/, "")}/${rel}` }))
         : await asyncBufferFromFile(path.join(/*turbopackIgnore: true*/ b, rel));
-      return { file, metadata: await parquetMetadataAsync(file) };
+      return { file: contado(file), metadata: await parquetMetadataAsync(file) };
     })();
     abertos.set(chave, p);
     p.catch(() => abertos.delete(chave)); // não guarda falha

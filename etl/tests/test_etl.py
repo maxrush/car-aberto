@@ -459,3 +459,15 @@ def test_diff_simulado_so_conta_versoes_dentro_da_janela_e_declara_o_que_nao_cob
     assert ("P", "area", "area_do_imovel", "10.0", "11.0", "simulado") in linhas
     assert ("R", "novo", "cadastro", None, "PE", "simulado") in linhas
     assert not [l for l in linhas if l[0] in ("Q", "S")]
+
+
+def test_referencias_somam_o_tamanho_real_das_paginas_do_wfs(tmp_path):
+    from car_etl import referencias
+    (tmp_path / "df").mkdir()
+    (tmp_path / "df" / "page_0001.geojson").write_bytes(b"x" * 100)
+    (tmp_path / "df" / "page_0002.geojson").write_bytes(b"x" * 50)
+    (tmp_path / "df" / "meta.json").write_text('{"total": 7}', encoding="utf-8")
+    (tmp_path / "vazia").mkdir()
+    ref = referencias.gerar(tmp_path, tmp_path / "saida" / "ref.json")
+    assert ref["wfs_geojson"] == {"DF": {"bytes": 150, "paginas": 2, "imoveis": 7}}
+    assert json.loads((tmp_path / "saida" / "ref.json").read_text(encoding="utf-8"))["mapa_medido"]["nao_ao_vivo"] is True

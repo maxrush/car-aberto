@@ -14,6 +14,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <a href="/mapa">Mapa</a>
               <a href="/explorar">Explorar e baixar</a>
               <a href="/mudancas">Mudanças</a>
+              <a href="/economia">Economia</a>
               <a href="/dicionario">Dicionário</a>
               <a href="/api-docs">API</a>
             </nav>
