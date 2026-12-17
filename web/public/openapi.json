@@ -1,0 +1,742 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "CAR Aberto API",
+    "version": "1.0.0",
+    "description": "Camada leve de dados do Cadastro Ambiental Rural (CAR). Atributos do CSV \"Temas Ambientais\" do Sicar e geometria do WFS do Sicar, em Parquet por UF lido por HTTP Range.\n\nTudo é GET, público, sem chave. Respostas com `Cache-Control: public, s-maxage=86400, stale-while-revalidate=604800`.\n\n**Não há nome, CPF nem CNPJ em nenhum campo.** Fonte: Sicar/MGI, licença CC-BY.\n\n`possivel_deficit_rl` é um **indicador preliminar baseado em dados declaratórios**: piso conservador de 20%, sem diferenciar biomas; não substitui análise ambiental. Unidades de área presumidas em hectares (a confirmar).",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Mesma origem"
+    }
+  ],
+  "paths": {
+    "/imovel/{cod}": {
+      "get": {
+        "summary": "Ficha do imóvel",
+        "operationId": "imovel",
+        "tags": [
+          "Imóvel"
+        ],
+        "parameters": [
+          {
+            "name": "cod",
+            "in": "path",
+            "required": true,
+            "description": "Código do CAR, UF-IBGE(7)-32HEX (o do WFS e o do CSV são idênticos). Maiúsculas ou minúsculas.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}-\\d{7}-[0-9A-Fa-f]{32}$"
+            },
+            "example": "DF-5300108-0000AE7221F4458582BE077E36495213"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha completa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imovel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Código fora do formato",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Imóvel não existe nesta versão dos dados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/busca": {
+      "get": {
+        "summary": "Busca com filtros",
+        "description": "Sempre devolve `total`. Lê uma UF por vez. O CSV devolve as mesmas colunas dos itens.",
+        "operationId": "busca",
+        "tags": [
+          "Busca"
+        ],
+        "parameters": [
+          {
+            "name": "uf",
+            "in": "query",
+            "description": "Sigla da UF. Informe uf ou mun (a busca lê uma UF por vez). UFs com mais de 1 milhão de imóveis (BA, MG) exigem mun.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "AC"
+          },
+          {
+            "name": "mun",
+            "in": "query",
+            "description": "Código IBGE do município (7 dígitos). Deriva a UF.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1000000,
+              "maximum": 9999999
+            },
+            "example": 3509502
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Tipo do imóvel",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IRU",
+                "AST",
+                "PCT"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Situação do cadastro (AT, PE, SU, CA...)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "AT"
+          },
+          {
+            "name": "condicao",
+            "in": "query",
+            "description": "Condição normalizada (condicao_norm)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "aguardando_analise",
+                "em_analise",
+                "analisado_conforme",
+                "analisado_pendencias",
+                "revisado_aguardando_aceite",
+                "retificacao",
+                "cancelado",
+                "outro"
+              ]
+            }
+          },
+          {
+            "name": "area_min",
+            "in": "query",
+            "description": "Área mínima (hectares presumidos, a confirmar)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "area_max",
+            "in": "query",
+            "description": "Área máxima (hectares presumidos, a confirmar)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mf_min",
+            "in": "query",
+            "description": "Módulos fiscais, mínimo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mf_max",
+            "in": "query",
+            "description": "Módulos fiscais, máximo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "analisado_desde",
+            "in": "query",
+            "description": "Imóveis com data de análise (analisado_em) a partir desta data, AAAA-MM-DD (UTC)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-11-01"
+          },
+          {
+            "name": "deficit_rl",
+            "in": "query",
+            "description": "Indicador preliminar possivel_deficit_rl (imóveis com valor nulo ficam fora de true e de false)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "pra",
+            "in": "query",
+            "description": "Solicitação de adesão ao PRA",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Página, a partir de 1",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Itens por página",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "description": "json ou csv",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista filtrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Busca"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                },
+                "example": {
+                  "erro": "Parâmetro limit inválido.",
+                  "detalhe": "Inteiro de 1 a 1000 (padrão 100)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/municipio/{ibge}/resumo": {
+      "get": {
+        "summary": "Resumo do município",
+        "operationId": "municipioResumo",
+        "tags": [
+          "Município"
+        ],
+        "parameters": [
+          {
+            "name": "ibge",
+            "in": "path",
+            "required": true,
+            "description": "Código IBGE (7 dígitos)",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{7}$"
+            },
+            "example": "3509502"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agregados do município",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumoMunicipio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IBGE inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sem imóveis nesta versão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/manifest": {
+      "get": {
+        "summary": "Versão dos dados",
+        "description": "Fontes (ETag, Last-Modified), data da carga, arquivos com tamanho e SHA-256, contagens.",
+        "operationId": "manifest",
+        "tags": [
+          "Dados"
+        ],
+        "responses": {
+          "200": {
+            "description": "Manifest da versão atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Manifest"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Erro": {
+        "type": "object",
+        "required": [
+          "erro"
+        ],
+        "properties": {
+          "erro": {
+            "type": "string"
+          },
+          "detalhe": {
+            "type": "string"
+          }
+        }
+      },
+      "Imovel": {
+        "type": "object",
+        "required": [
+          "cod_car_norm",
+          "uf",
+          "municipio",
+          "codigo_ibge",
+          "status",
+          "condicao",
+          "condicao_norm",
+          "tipo_imovel",
+          "area_ha",
+          "modulos_fiscais",
+          "temas",
+          "adesao_pra",
+          "possivel_deficit_rl",
+          "datas",
+          "geometria_disponivel",
+          "fonte",
+          "avisos",
+          "versao_dados"
+        ],
+        "properties": {
+          "cod_car_norm": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "codigo_ibge": {
+            "type": "integer"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Situação do cadastro (AT, PE, SU, CA...)"
+          },
+          "condicao": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Texto original da condição"
+          },
+          "condicao_norm": {
+            "type": "string"
+          },
+          "tipo_imovel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "area_ha": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "modulos_fiscais": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "temas": {
+            "type": "object",
+            "description": "Áreas por tema, em hectares presumidos",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "adesao_pra": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Há solicitação de adesão ao PRA (não é adesão concluída)"
+          },
+          "possivel_deficit_rl": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Indicador preliminar baseado em dados declaratórios; nulo se faltar dado"
+          },
+          "datas": {
+            "type": "object",
+            "properties": {
+              "inscricao": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "ultima_retificacao": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "alteracao_condicao": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              }
+            }
+          },
+          "geometria_disponivel": {
+            "type": "boolean",
+            "description": "O imóvel está no GeoParquet (só nas UFs com geometria coletada)"
+          },
+          "fonte": {
+            "type": "object",
+            "properties": {
+              "atributos": {
+                "type": "string"
+              },
+              "geometria": {
+                "type": "string"
+              }
+            }
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "versao_dados": {
+            "type": "string",
+            "example": "2026-12"
+          }
+        }
+      },
+      "ItemBusca": {
+        "type": "object",
+        "properties": {
+          "cod_car_norm": {
+            "type": "string"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "codigo_ibge": {
+            "type": "integer"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condicao_norm": {
+            "type": "string"
+          },
+          "tipo_imovel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "area_ha": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "modulos_fiscais": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "analisado_em": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "possivel_deficit_rl": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "adesao_pra": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "Busca": {
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "filtros",
+          "itens",
+          "versao_dados"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "filtros": {
+            "type": "object",
+            "description": "Filtros aplicados (uf derivada de mun, se for o caso)"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemBusca"
+            }
+          },
+          "versao_dados": {
+            "type": "string"
+          }
+        }
+      },
+      "ResumoMunicipio": {
+        "type": "object",
+        "required": [
+          "codigo_ibge",
+          "uf",
+          "municipio",
+          "total_imoveis",
+          "por_status",
+          "por_condicao_norm",
+          "area_total_ha",
+          "analisados_ultimo_mes",
+          "possivel_deficit_rl",
+          "adesao_pra",
+          "latitude_mediana",
+          "longitude_mediana",
+          "avisos",
+          "versao_dados"
+        ],
+        "properties": {
+          "codigo_ibge": {
+            "type": "integer"
+          },
+          "uf": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "total_imoveis": {
+            "type": "integer"
+          },
+          "por_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "por_condicao_norm": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "area_total_ha": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "analisados_ultimo_mes": {
+            "type": "integer",
+            "description": "Imóveis com analisado_em nos 30 dias anteriores à data do CSV"
+          },
+          "possivel_deficit_rl": {
+            "type": "integer",
+            "description": "Quantidade de imóveis com o indicador preliminar verdadeiro"
+          },
+          "adesao_pra": {
+            "type": "integer"
+          },
+          "latitude_mediana": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude_mediana": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "versao_dados": {
+            "type": "string"
+          }
+        }
+      },
+      "Manifest": {
+        "type": "object",
+        "required": [
+          "esquema",
+          "versao",
+          "gerado_em",
+          "fontes",
+          "contagens",
+          "arquivos"
+        ],
+        "properties": {
+          "esquema": {
+            "type": "integer"
+          },
+          "versao": {
+            "type": "string"
+          },
+          "gerado_em": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fontes": {
+            "type": "object"
+          },
+          "contagens": {
+            "type": "object"
+          },
+          "arquivos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "caminho": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "linhas": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

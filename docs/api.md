@@ -1,4 +1,11 @@
-# API v1 (especificação; ainda não implementada)
+# API v1
+
+**Implementada em `web/` (S2.7 e S2.8), só local:** `/imovel/{cod}`, `/busca`, `/municipio/{ibge}/resumo`, `/manifest`. Contrato em `web/public/openapi.json`, página `/api-docs` (Swagger UI empacotado, sem CDN). `/busca/preview`, `/exportar`, `/mudancas` e `/dicionario` ainda não existem. Rodar: `cd web && npm install && npm run dev` (lê `../data/out`; para ler do Hugging Face, `CAR_DATA_BASE=https://huggingface.co/datasets/<repo>/resolve/main/<AAAA-MM>`). Testes: `npm test`.
+
+Diferenças em relação à especificação abaixo: `/busca` exige `uf` ou `mun` (e `mun` para BA e MG); nomes de município vêm como na fonte (caixa alta); campos extras `avisos`, `uf` e `codigo_ibge` nos itens.
+
+---
+
 
 ## 6. API v1
 

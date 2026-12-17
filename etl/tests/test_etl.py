@@ -312,3 +312,24 @@ def test_resumo_municipios_conta_por_status_condicao_e_janela(tmp_path):
     assert linha[0] == 3 and json.loads(linha[1]) == {"AT": 2, "CA": 1}
     assert json.loads(linha[2]) == {"em_analise": 1, "cancelado": 2}
     assert linha[3:] == (16.0, 1, 1, 1)  # só o de 10/12 cai nos 30 dias antes de 15/12
+
+
+def test_index_codes_acha_codigo_com_municipio_ou_uf_divergente(tmp_path):
+    atributos = tmp_path / "atributos"
+    for uf in ("SP", "RJ"):
+        (atributos / f"uf={uf}").mkdir(parents=True)
+    # o código embute 3509502 (Campinas), mas o imóvel hoje está em 3500105; e um código "SP" que hoje é do RJ
+    d = {"SP": [("SP-3509502-" + "A" * 32, 3500105), ("SP-3509502-" + "B" * 32, 3509502)], "RJ": [("SP-3550308-" + "C" * 32, 3304557)]}
+    for uf, itens in d.items():
+        itens = sorted(itens, key=lambda x: (x[1], x[0]))
+        pq.write_table(pa.table({"uf": [uf] * len(itens), "codigo_ibge": pa.array([i[1] for i in itens], pa.int32()),
+                                 "cod_car_norm": [i[0] for i in itens], "municipio": ["X"] * len(itens)}),
+                       atributos / f"uf={uf}" / "part.parquet", row_group_size=1)
+    div = tmp_path / "indice" / "codigos_divergentes.parquet"
+    assert index_codes.gerar_divergentes(atributos, div) == {"divergentes": 2, "uf_diferente": 1, "bytes": div.stat().st_size}
+    assert index_codes.localizar("SP-3509502-" + "A" * 32, atributos)["encontrado"] is False  # sem a tabela, falso negativo
+    r = index_codes.localizar("SP-3509502-" + "A" * 32, atributos, div)
+    assert (r["encontrado"], r["codigo_ibge"], r.get("via_divergentes")) == (True, 3500105, True)
+    assert index_codes.localizar("SP-3550308-" + "C" * 32, atributos, div)["uf"] == "RJ"
+    assert index_codes.localizar("SP-3509502-" + "B" * 32, atributos, div).get("via_divergentes") is None
+    assert index_codes.localizar("SP-3509502-" + "D" * 32, atributos, div)["encontrado"] is False

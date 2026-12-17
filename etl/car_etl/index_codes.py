@@ -17,6 +17,7 @@ from . import config
 from .normalize import cod_car_norm
 
 BLOCO_INDICE = 50_000
+DIVERGENTES = "indice/codigos_divergentes.parquet"
 
 
 def gerar(atributos: Path, destino: Path) -> dict:
@@ -33,6 +34,26 @@ def gerar(atributos: Path, destino: Path) -> dict:
     return {"linhas": n, "bytes": destino.stat().st_size, "blocos": pq.read_metadata(destino).num_row_groups}
 
 
+def gerar_divergentes(atributos: Path, destino: Path) -> dict:
+    """Imóveis cujo código embute UF ou município diferente dos de `uf`/`codigo_ibge` (o município mudou
+    depois da inscrição). Pequena (<1 MB), publicada: sem ela, localizar pelo código daria falso "não existe".
+    """
+    con = duckdb.connect()
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_suffix(".tmp")
+    con.execute(
+        f"COPY (SELECT cod_car_norm, uf, codigo_ibge::INTEGER AS codigo_ibge "
+        f"FROM read_parquet('{atributos.as_posix()}/uf=*/part.parquet') "
+        f"WHERE substr(cod_car_norm, 4, 7)::INTEGER <> codigo_ibge OR left(cod_car_norm, 2) <> uf "
+        f"ORDER BY cod_car_norm) TO '{tmp.as_posix()}' (FORMAT parquet, COMPRESSION zstd)"
+    )
+    tmp.replace(destino)
+    n, outra_uf = con.execute(
+        "SELECT count(*), count(*) FILTER (WHERE left(cod_car_norm, 2) <> uf) FROM read_parquet(?)", [str(destino)]
+    ).fetchall()[0]
+    return {"divergentes": n, "uf_diferente": outra_uf, "bytes": destino.stat().st_size}
+
+
 def _blocos_candidatos(arquivo: Path, coluna: str, valor) -> list[int]:
     meta = pq.read_metadata(arquivo)
     idx = meta.schema.names.index(coluna)
@@ -44,10 +65,21 @@ def _blocos_candidatos(arquivo: Path, coluna: str, valor) -> list[int]:
     return achados
 
 
-def localizar(codigo: str, atributos: Path) -> dict:
-    """Acha o imóvel pelo código completo. Retorna a linha e quantos blocos foram abertos."""
+def localizar(codigo: str, atributos: Path, divergentes: Path | None = None) -> dict:
+    """Acha o imóvel pelo código completo. Retorna a linha e quantos blocos foram abertos.
+
+    Primeiro pelo que o código embute (UF e município). Se não achar e houver a tabela de divergentes,
+    procura nela o local real. Sem achar em nenhuma das duas, o código não existe nesta versão.
+    """
     cod = cod_car_norm(codigo)
-    uf, ibge = cod[:2], int(cod[3:10])
+    r = _localizar_em(cod, cod[:2], int(cod[3:10]), atributos)
+    if r["encontrado"] or divergentes is None or not divergentes.exists():
+        return r
+    achado = duckdb.sql(f"SELECT uf, codigo_ibge FROM read_parquet('{divergentes.as_posix()}') WHERE cod_car_norm = '{cod}'").fetchall()
+    return _localizar_em(cod, achado[0][0], achado[0][1], atributos) | {"via_divergentes": True} if achado else r
+
+
+def _localizar_em(cod: str, uf: str, ibge: int, atributos: Path) -> dict:
     arquivo = atributos / f"uf={uf}" / "part.parquet"
     if not arquivo.exists():
         return {"encontrado": False, "uf": uf, "codigo_ibge": ibge, "blocos_abertos": 0}
@@ -79,15 +111,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--atributos", type=Path, default=config.DATA_DIR / "out" / "atributos")
     ap.add_argument("--indice", type=Path, default=config.DATA_DIR / "staging" / "indice" / "codigos.parquet")
+    ap.add_argument("--divergentes", type=Path, default=config.DATA_DIR / "out" / DIVERGENTES)
     ap.add_argument("--buscar", help="código completo ou 32 hex para testar a busca")
     args = ap.parse_args()
     if args.buscar:
         if len(args.buscar) == 32:
             print(localizar_por_hex(args.buscar, args.indice))
         else:
-            print(localizar(args.buscar, args.atributos))
+            print(localizar(args.buscar, args.atributos, args.divergentes))
         return
-    print(gerar(args.atributos, args.indice))
+    print("divergentes:", gerar_divergentes(args.atributos, args.divergentes))
+    print("índice por hex (staging, não publicado):", gerar(args.atributos, args.indice))
 
 
 if __name__ == "__main__":

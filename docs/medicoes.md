@@ -140,3 +140,13 @@ O DuckDB traz o GDAL com driver de **criação** de PMTiles, então não foi pre
 
 - `manifest.json` (versão 2026-12, do Last-Modified do CSV): 34 arquivos, 1,73 GB (atributos 884 MB, geom 277 MB, índice 163 MB, tiles 408 MB), SHA-256 e contagem de linhas por arquivo. `--validar` detecta arquivo alterado, ausente ou fora do manifest.
 - `publish_hf` roda em modo seco por padrão. **Nunca foi executado com `--enviar` nem `--verificar`**: não há conta, token nem dataset. Os limites de tamanho e tráfego do Hugging Face continuam não verificados.
+
+## Código do CAR x município atual, e API local (17/12/2026)
+
+- **Achado:** em **19.431 de 8.273.658 imóveis (0,23%)** a UF ou o município **embutidos no código** diferem de `uf`/`codigo_ibge` (BA 3.135, PA 1.993, MG 1.879...); 25 têm até UF diferente. Provável mudança de município depois da inscrição (não verificado). Corrige a premissa da S2.3: o código **não** localiza sempre o imóvel. Solução: `indice/codigos_divergentes.parquet` (442 KB, publicado), segunda tentativa da ficha e de `index_codes.localizar`. Sem ele, a ficha daria 404 falso para esses imóveis.
+- **Poda por estatística:** `cod_car_norm` não poda blocos nos atributos (ordem é `codigo_ibge, cod_car_norm`); quem poda é `codigo_ibge`. No `hyparquet` a poda só ocorre com operador explícito (`{$eq: x}`); `{campo: x}` lê todos os blocos.
+- **Ficha de SP por HTTP Range** (servidor local com Range, 5 requisições): **5,1 MB** de 48 MB do arquivo da UF, 280 ms em localhost. O tempo pela internet e o critério "abaixo de 1 s" ficam **por medir** depois de publicar. Blocos de atributos menores reduziriam os 5 MB.
+- **Servidor real** (`next start`, arquivos locais, 1ª chamada): manifest 123 ms, resumo 78 ms, ficha do DF 219 ms, busca em Campinas 58 ms.
+- **Swagger:** abre em `/api-docs` e executou `/municipio/3509502/resumo` com 200 (feito no navegador).
+- **Resumo por município:** 5.563 municípios, soma 8.273.658; mediana de lat/lon dentro do Brasil.
+- **PNG de validação do DF** (`docs/validacao_df.png`): 21.057 polígonos dentro da caixa do DF, coerentes com um mosaico cadastral. Comparado só com a caixa, não com o limite oficial do DF; não substitui abrir no QGIS.
