@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { mudancas } from "@/lib/mudancas";
 import { busca, CONDICOES, imovel, manifestoPublico, municipioResumo, PARAMETROS_BUSCA } from "@/lib/handlers";
 
 const spec = JSON.parse(readFileSync("public/openapi.json", "utf-8"));
@@ -50,5 +51,25 @@ describe("openapi.json: referências", () => {
       const destino = r.split("/").reduce((o: any, k: string) => o?.[k], spec);
       expect(destino, `#/${r}`).toBeDefined();
     }
+  });
+});
+
+describe("openapi.json: /mudancas", () => {
+  const pasta = path.resolve(__dirname, "../../data/staging/mudancas");
+  it.each([["", "por_uf"], ["uf=DF", "por_municipio"]])("campos da resposta (%s) estão no schema, com os obrigatórios", async (qs, extra) => {
+    process.env.CAR_MUDANCAS_BASE = pasta;
+    const corpo = await (await mudancas(new URLSearchParams(qs))).json();
+    const s = schema("Mudancas");
+    for (const k of Object.keys(corpo)) expect(s.properties, k).toHaveProperty(k);
+    for (const r of s.required) expect(corpo).toHaveProperty(r);
+    expect(corpo).toHaveProperty(extra);
+    expect(Object.keys(corpo.itens[0]).sort()).toEqual(Object.keys(s.properties.itens.items.properties).sort());
+    expect(Object.keys(corpo.contagens_por_tipo).sort()).toEqual(Object.keys(schema("ContagemMudancas").properties).sort());
+  });
+  it("parâmetros e enum de tipo = os do código", async () => {
+    const { TIPOS_MUDANCA } = await import("@/lib/mudancas");
+    const ps = spec.paths["/mudancas"].get.parameters;
+    expect(ps.map((x: any) => x.name).sort()).toEqual(["limite", "mes", "municipio", "tipo", "uf"]);
+    expect([...ps.find((x: any) => x.name === "tipo").schema.enum]).toEqual([...TIPOS_MUDANCA]);
   });
 });

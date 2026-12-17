@@ -18,7 +18,7 @@ Base: `https://<projeto>.vercel.app/api/v1`. Tudo é `GET`, público, sem chave,
 | `/busca/preview` | mesmos filtros de `/busca` | Só contagem e tamanho estimado por formato, antes do download |
 | `/municipio/{ibge}/resumo` | n/a | Agregados do município |
 | `/exportar` | mesmos filtros + `formato` (csv/geojson/geoparquet) | Recorte para download, com limite de linhas (ex.: 50.000) **[ESTIMATIVA]** |
-| `/mudancas` | `mes` (AAAA-MM), `uf`, `mun` | O que mudou no mês |
+| `/mudancas` | `mes` (AAAA-MM), `uf`, `municipio` (IBGE, exige `uf`), `tipo` (novo, status, condicao, area, retificacao, removido; filtra só a lista), `limite` (1 a 1000, padrão 100) | O que mudou no mês: contagem por tipo, por UF ou município, lista recente e **`metodo` (real ou simulado)**. UF fora de `ufs_cobertas` volta zerada com aviso ("não medido"). Hoje: só o `changelog_2026-12` do DF, **simulado** |
 | `/dicionario` | n/a | Dicionário em JSON |
 | `/manifest` | n/a | Versão dos dados, datas e arquivos |
 

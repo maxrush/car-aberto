@@ -262,3 +262,9 @@ Conferências: toda mudança de área coincide, no mesmo instante, com uma retif
 
 ### Método real
 `comparar_cargas` compara duas pastas de atributos e cobre os cinco tipos mais `removido`. **Verificado só com dados sintéticos** (teste com um código para cada tipo e uma diferença de área abaixo da tolerância); ainda não rodou com duas cargas reais, porque só existe uma.
+
+### API e página `/mudancas` (S4.2)
+- `GET /api/v1/mudancas` lê `mudancas/changelog_AAAA-MM.parquet` e o `.meta.json`. Enquanto o arquivo não é publicado, `CAR_MUDANCAS_BASE` aponta a pasta (aqui `data/staging/mudancas`); em produção, sem essa variável, ele é lido de `<CAR_DATA_BASE>/mudancas/`. **Publicar exige copiar o arquivo para `data/out/mudancas/`, regenerar o manifest e rodar `publish_hf --enviar`: não feito, depende do seu pedido.**
+- Servidor de produção local (`next build` + `next start`): `/api/v1/mudancas` 145 ms a frio e 7 a 70 ms depois; `mes=2020-01` dá 404; `mes=../x` dá 400. Página em 18 ms de leitura (arquivo de 4 KB; **não medido** com um changelog nacional de dezenas de MB).
+- A tela mostra o método numa faixa no topo e "não medido" (não 0) nos tipos que o método não cobre. UF fora da cobertura (ex.: SP) recebe aviso explícito.
+- Verificado no navegador a 1707 px: sem estouro horizontal, console só com erro de extensão. **Não verificado a 800 px.**

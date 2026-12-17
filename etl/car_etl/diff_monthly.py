@@ -38,8 +38,9 @@ def _gravar(con: duckdb.DuckDBPyConnection, consulta: str, destino: Path) -> dic
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_suffix(".tmp")
     alvo = tmp.as_posix().replace("'", "''")
-    con.execute(f"COPY ({consulta} ORDER BY tipo_mudanca, uf, cod_car_norm, campo) "
-                f"TO '{alvo}' (FORMAT parquet, COMPRESSION zstd)")
+    # Ordem por UF e município: a API lê só os blocos da UF/município pedidos (estatísticas disjuntas).
+    con.execute(f"COPY ({consulta} ORDER BY uf, codigo_ibge, tipo_mudanca, cod_car_norm, campo) "
+                f"TO '{alvo}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 20000)")
     tmp.replace(destino)
     por_tipo = dict(con.execute(
         f"SELECT tipo_mudanca, count(*) FROM read_parquet('{destino.as_posix()}') GROUP BY 1 ORDER BY 1"

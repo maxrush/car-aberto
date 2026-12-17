@@ -864,6 +864,108 @@
           }
         }
       }
+    },
+    "/mudancas": {
+      "get": {
+        "summary": "Mudanças entre duas cargas, por UF e município",
+        "description": "Changelog mensal: novos cadastros, mudanças de situação, condição e área, retificações e cadastros que saíram da base. **O campo `metodo` diz se a comparação é `real` (duas cargas do CSV) ou `simulado` (reconstituída pelo histórico do WFS, sem status e condição).** Uma UF fora de `ufs_cobertas` volta com zeros e um aviso: zero ali é \"não medido\".",
+        "parameters": [
+          {
+            "name": "mes",
+            "in": "query",
+            "required": false,
+            "description": "Mês da carga nova, AAAA-MM. Padrão: a versão dos dados.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "example": "2026-12"
+          },
+          {
+            "name": "uf",
+            "in": "query",
+            "required": false,
+            "description": "Sigla da UF. Sem ela, vem o resumo por UF.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "DF"
+          },
+          {
+            "name": "municipio",
+            "in": "query",
+            "required": false,
+            "description": "Código IBGE de 7 dígitos. Exige uf.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{7}$"
+            },
+            "example": "5300108"
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "description": "Filtra só a lista `itens` (as contagens continuam do local).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "novo",
+                "status",
+                "condicao",
+                "area",
+                "retificacao",
+                "removido"
+              ]
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "description": "Máximo de itens na lista, do mais recente ao mais antigo.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mudanças",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mudancas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sem changelog para o mês pedido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1258,6 +1360,240 @@
             }
           }
         }
+      },
+      "ContagemMudancas": {
+        "type": "object",
+        "properties": {
+          "novo": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "condicao": {
+            "type": "integer"
+          },
+          "area": {
+            "type": "integer"
+          },
+          "retificacao": {
+            "type": "integer"
+          },
+          "removido": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "novo",
+          "status",
+          "condicao",
+          "area",
+          "retificacao",
+          "removido"
+        ]
+      },
+      "Mudancas": {
+        "type": "object",
+        "properties": {
+          "mes": {
+            "type": "string"
+          },
+          "versao_dados": {
+            "type": "string"
+          },
+          "metodo": {
+            "type": "string",
+            "enum": [
+              "real",
+              "simulado"
+            ]
+          },
+          "metodo_descricao": {
+            "type": "string"
+          },
+          "janela": {
+            "type": "object",
+            "nullable": true,
+            "description": "Intervalo (desde, ate] da simulação. Nulo no método real."
+          },
+          "ufs_cobertas": {
+            "description": "Lista de UFs ou a palavra \"todas\".",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "todas"
+                ]
+              }
+            ]
+          },
+          "tipos_cobertos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "novo",
+                "status",
+                "condicao",
+                "area",
+                "retificacao",
+                "removido"
+              ]
+            }
+          },
+          "tipos_nao_cobertos": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Tipo e o motivo de não ser medido neste método."
+          },
+          "filtros": {
+            "type": "object",
+            "properties": {
+              "uf": {
+                "type": "string",
+                "nullable": true
+              },
+              "municipio": {
+                "type": "integer",
+                "nullable": true
+              },
+              "tipo": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "contagens_por_tipo": {
+            "$ref": "#/components/schemas/ContagemMudancas"
+          },
+          "por_uf": {
+            "type": "array",
+            "description": "Só quando uf não foi informada.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "uf": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "contagens": {
+                  "$ref": "#/components/schemas/ContagemMudancas"
+                }
+              }
+            }
+          },
+          "por_municipio": {
+            "type": "array",
+            "description": "Só quando uf foi informada e municipio não.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "codigo_ibge": {
+                  "type": "integer"
+                },
+                "municipio": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "contagens": {
+                  "$ref": "#/components/schemas/ContagemMudancas"
+                }
+              }
+            }
+          },
+          "itens_exibidos": {
+            "type": "integer"
+          },
+          "itens_total_filtro": {
+            "type": "integer"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cod_car_norm": {
+                  "type": "string"
+                },
+                "uf": {
+                  "type": "string"
+                },
+                "codigo_ibge": {
+                  "type": "integer"
+                },
+                "tipo_mudanca": {
+                  "type": "string",
+                  "enum": [
+                    "novo",
+                    "status",
+                    "condicao",
+                    "area",
+                    "retificacao",
+                    "removido"
+                  ]
+                },
+                "campo": {
+                  "type": "string"
+                },
+                "valor_antes": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "valor_depois": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "data_evento": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "gerado_em": {
+            "type": "string",
+            "nullable": true
+          },
+          "tempo_leitura_ms": {
+            "type": "integer"
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "mes",
+          "versao_dados",
+          "metodo",
+          "metodo_descricao",
+          "tipos_cobertos",
+          "tipos_nao_cobertos",
+          "filtros",
+          "total",
+          "contagens_por_tipo",
+          "itens",
+          "avisos"
+        ]
       }
     }
   }

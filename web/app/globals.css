@@ -50,3 +50,7 @@ table.dicionario tr:target { background: #eaf3ec; }
 table.dicionario td:nth-child(1) { white-space: nowrap; }
 table.dicionario td:nth-child(4) { min-width: 20rem; }
 table.dicionario td.exemplo { max-width: 11rem; font-size: .78rem; overflow-wrap: anywhere; color: var(--suave); }
+.nota { background: #eaf3ec; border: 1px solid #b9d6c0; color: #1d4a2a; padding: .7rem .9rem; border-radius: 6px; margin: .8rem 0; }
+.suave { color: var(--suave); }
+table.lista-mudancas td, table.lista-mudancas th { font-size: .88rem; }
+table.lista-mudancas th { width: auto; }
