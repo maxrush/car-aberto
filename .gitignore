@@ -17,5 +17,6 @@ __pycache__/
 # web
 /web/.next/
 /web/public/swagger/
+/web/public/maplibre/
 /web/next-env.d.ts
 /web/*.tsbuildinfo

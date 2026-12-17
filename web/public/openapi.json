@@ -794,6 +794,76 @@
           }
         }
       }
+    },
+    "/municipios/mapa": {
+      "get": {
+        "summary": "Um ponto por município (para o mapa)",
+        "description": "GeoJSON com um ponto por município, na mediana das coordenadas dos imóveis, e o total de imóveis. Alimenta o mapa nos zooms em que ainda não há polígonos. `municipios_sem_coordenada` conta os que não têm nenhuma coordenada.",
+        "responses": {
+          "200": {
+            "description": "FeatureCollection de pontos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "example": "FeatureCollection"
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string"
+                          },
+                          "properties": {
+                            "type": "object",
+                            "properties": {
+                              "codigo_ibge": {
+                                "type": "integer"
+                              },
+                              "municipio": {
+                                "type": "string"
+                              },
+                              "uf": {
+                                "type": "string"
+                              },
+                              "total_imoveis": {
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "geometry": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "example": "Point"
+                              },
+                              "coordinates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "municipios_sem_coordenada": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

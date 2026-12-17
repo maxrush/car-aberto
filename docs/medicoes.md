@@ -204,3 +204,13 @@ Medido em 17/12/2026, `next start` local lendo `data/out` (disco local, **sem re
 | Prévia de Campinas | 0,7 s | |
 
 - Leitura: a primeira exportação de GeoJSON por UF paga a abertura dos arquivos e a leitura dos blocos pela rede (6 a 10 s); depois cai para ~2 s. Em função serverless a frio isso se repete. O limite de duração da função na Vercel continua sem medida.
+
+## Mapa (S3.6)
+
+Verificado em 17/12/2026 no navegador, `next start` local, PMTiles lidos do Hugging Face por HTTP Range, mapa de fundo OpenFreeMap (gratuito, sem chave; dependência externa).
+
+- **Regra de zoom conferida no mapa real:** resumo por município abaixo do zoom 10 (DF, AC) e 11 (SP); polígonos a partir daí. Clique num polígono chama `window.open('/imovel/<cod>')` com o código do polígono (verificado com o código `DF-5300108-35C72ADF…`; a ficha responde 200). A abertura da aba foi interceptada por espião de teste: não vi a nova aba abrir de fato.
+- **Achado nos dados:** no DF há cadastros **cancelados** com área declarada enorme e geometria sobreposta (três quadros acima de 38 mil ha, o maior com 103.414 ha, num DF de ~576 mil ha), que escurecem o mapa. Decisão de produto: o mapa **oculta cancelados por padrão**, com caixa "Mostrar cadastros cancelados", e o preenchimento fica mais transparente quanto maior a área.
+- Resumo por município: 5.563 pontos (mediana das coordenadas), nenhum município sem coordenada, soma 8.273.658 imóveis. O JSON tem 1,0 MB sem compressão.
+- Console sem erros da aplicação (só mensagens de uma extensão do navegador).
+- **Não testado:** celular (fora de escopo), navegadores além do Chrome, desempenho com muitos polígonos em SP (mais de 100 mil no zoom 14).

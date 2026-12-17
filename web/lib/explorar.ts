@@ -73,3 +73,18 @@ export function formatarBytes(b: number): string {
   if (b < 1e9) return `${f(b / 1e6, 1)} MB`;
   return `${f(b / 1e9, 2)} GB`;
 }
+
+/** Um ponto por município (mediana das coordenadas dos imóveis) para o mapa nos zooms em que ainda não há polígonos. */
+export async function municipiosParaMapa() {
+  const todos = await resumo();
+  const comPonto = todos.filter((m) => m.latitude_mediana !== null && m.longitude_mediana !== null);
+  return {
+    type: "FeatureCollection" as const,
+    features: comPonto.map((m) => ({
+      type: "Feature" as const,
+      properties: { codigo_ibge: Number(m.codigo_ibge), municipio: m.municipio as string, uf: m.uf as string, total_imoveis: Number(m.total_imoveis) },
+      geometry: { type: "Point" as const, coordinates: [Number(m.longitude_mediana), Number(m.latitude_mediana)] },
+    })),
+    municipios_sem_coordenada: todos.length - comPonto.length,
+  };
+}
