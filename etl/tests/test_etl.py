@@ -344,3 +344,30 @@ def test_index_codes_acha_codigo_com_municipio_ou_uf_divergente(tmp_path):
     assert index_codes.localizar("SP-3550308-" + "C" * 32, atributos, div)["uf"] == "RJ"
     assert index_codes.localizar("SP-3509502-" + "B" * 32, atributos, div).get("via_divergentes") is None
     assert index_codes.localizar("SP-3509502-" + "D" * 32, atributos, div)["encontrado"] is False
+
+
+def test_resumo_traz_tamanho_medio_do_geojson_por_municipio(tmp_path):
+    atrib = tmp_path / "atributos" / "uf=DF"
+    geom = tmp_path / "geom" / "uf=df"
+    atrib.mkdir(parents=True)
+    geom.mkdir(parents=True)
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial")
+    cods = [f"DF-5300108-{i:032X}" for i in range(2)] + [f"DF-5300109-{i:032X}" for i in range(2)]
+    ibges = [5300108, 5300108, 5300109, 5300109]
+    con.execute("CREATE TABLE a (cod_car_norm VARCHAR, uf VARCHAR, codigo_ibge INTEGER, municipio VARCHAR, situacao_cadastro VARCHAR, "
+                "condicao_norm VARCHAR, area_do_imovel DOUBLE, analisado_em TIMESTAMPTZ, possivel_deficit_rl BOOLEAN, adesao_pra BOOLEAN, "
+                "latitude DOUBLE, longitude DOUBLE)")
+    for c, i in zip(cods, ibges):
+        con.execute("INSERT INTO a VALUES (?, 'DF', ?, 'X', 'AT', 'em_analise', 1.0, NULL, NULL, NULL, -15.8, -47.9)", [c, i])
+    con.execute(f"COPY a TO '{(atrib / 'part.parquet').as_posix()}' (FORMAT parquet)")
+    # município 5300108: quadrado pequeno (2 polígonos iguais); 5300109: nulo (sem geometria)
+    quad = "POLYGON((-47.9 -15.8, -47.8 -15.8, -47.8 -15.7, -47.9 -15.7, -47.9 -15.8))"
+    con.execute("CREATE TABLE g (cod_car_norm VARCHAR, geometry GEOMETRY('EPSG:4674'))")
+    con.execute("INSERT INTO g VALUES (?, ST_GeomFromText(?)), (?, ST_GeomFromText(?)), (?, NULL), (?, NULL)", [cods[0], quad, cods[1], quad, cods[2], cods[3]])
+    con.execute(f"COPY g TO '{(geom / 'imoveis.parquet').as_posix()}' (FORMAT parquet)")
+    resumo_municipios.gerar(tmp_path / "atributos", tmp_path / "m" / "r.parquet", "2026-12-15T16:40:15+00:00", tmp_path / "geom")
+    linhas = dict(duckdb.sql(f"select codigo_ibge, geojson_bytes_medio from '{(tmp_path / 'm' / 'r.parquet').as_posix()}'").fetchall())
+    esperado = len(json.dumps({"type": "Polygon", "coordinates": [[[-47.9, -15.8], [-47.8, -15.8], [-47.8, -15.7], [-47.9, -15.7], [-47.9, -15.8]]]},
+                              separators=(",", ":")))
+    assert linhas[5300108] == esperado and linhas[5300109] is None

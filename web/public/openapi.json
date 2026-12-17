@@ -342,6 +342,266 @@
           }
         }
       }
+    },
+    "/busca/preview": {
+      "get": {
+        "summary": "Prévia antes do download: contagem e tamanho estimado",
+        "description": "Mesmos filtros de `/busca`. Devolve o total e o tamanho estimado em CSV e GeoJSON, comparado à base inteira. A estimativa usa uma amostra sistemática de até 300 linhas reais do recorte (o CSV ficou a menos de 0,5% do real nos testes). O GeoJSON usa o tamanho médio das geometrias do município e só existe para UFs com geometria coletada.",
+        "parameters": [
+          {
+            "name": "uf",
+            "in": "query",
+            "description": "Sigla da UF. Informe uf ou mun (a busca lê uma UF por vez). UFs com mais de 1 milhão de imóveis (BA, MG) exigem mun.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "AC"
+          },
+          {
+            "name": "mun",
+            "in": "query",
+            "description": "Código IBGE do município (7 dígitos). Deriva a UF.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1000000,
+              "maximum": 9999999
+            },
+            "example": 3509502
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "description": "Tipo do imóvel",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IRU",
+                "AST",
+                "PCT"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Situação do cadastro (AT, PE, SU, CA...)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$"
+            },
+            "example": "AT"
+          },
+          {
+            "name": "condicao",
+            "in": "query",
+            "description": "Condição normalizada (condicao_norm)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "aguardando_analise",
+                "em_analise",
+                "analisado_conforme",
+                "analisado_pendencias",
+                "revisado_aguardando_aceite",
+                "retificacao",
+                "cancelado",
+                "outro"
+              ]
+            }
+          },
+          {
+            "name": "area_min",
+            "in": "query",
+            "description": "Área mínima (hectares presumidos, a confirmar)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "area_max",
+            "in": "query",
+            "description": "Área máxima (hectares presumidos, a confirmar)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mf_min",
+            "in": "query",
+            "description": "Módulos fiscais, mínimo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "mf_max",
+            "in": "query",
+            "description": "Módulos fiscais, máximo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "analisado_desde",
+            "in": "query",
+            "description": "Imóveis com data de análise (analisado_em) a partir desta data, AAAA-MM-DD (UTC)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-11-01"
+          },
+          {
+            "name": "deficit_rl",
+            "in": "query",
+            "description": "Indicador preliminar possivel_deficit_rl (imóveis com valor nulo ficam fora de true e de false)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "pra",
+            "in": "query",
+            "description": "Solicitação de adesão ao PRA",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prévia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filtros": {
+                      "type": "object"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "amostra": {
+                      "type": "integer"
+                    },
+                    "tamanho_estimado_bytes": {
+                      "type": "object",
+                      "properties": {
+                        "csv": {
+                          "type": "integer"
+                        },
+                        "geojson": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "comparacao": {
+                      "type": "object",
+                      "properties": {
+                        "base_nacional_csv_bytes": {
+                          "type": "integer"
+                        },
+                        "fracao_csv": {
+                          "type": "number"
+                        },
+                        "vezes_menor_csv": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "avisos": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/municipios": {
+      "get": {
+        "summary": "Municípios de uma UF",
+        "description": "Lista os municípios com o total de imóveis, a partir do resumo por município. Alimenta o filtro de município.",
+        "parameters": [
+          {
+            "name": "uf",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "DF"
+            },
+            "description": "Sigla da UF."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Municípios",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uf": {
+                      "type": "string"
+                    },
+                    "municipios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "codigo_ibge": {
+                            "type": "integer"
+                          },
+                          "municipio": {
+                            "type": "string"
+                          },
+                          "total_imoveis": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetro inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

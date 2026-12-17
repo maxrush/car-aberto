@@ -21,13 +21,16 @@ export function erro(e: unknown): Response {
   return json({ erro: "Erro interno ao ler os dados." }, 500, false);
 }
 
+export function celulaCsv(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  const t = v instanceof Date ? v.toISOString() : String(v);
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}
+export const linhaCsv = (l: Record<string, unknown>, colunas: string[]) => colunas.map((c) => celulaCsv(l[c])).join(",") + "\n";
+export const cabecalhoCsv = (colunas: string[]) => colunas.join(",") + "\n";
+
 export function csv(linhas: Record<string, unknown>[], colunas: string[]): Response {
-  const celula = (v: unknown) => {
-    if (v === null || v === undefined) return "";
-    const s = v instanceof Date ? v.toISOString() : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const corpo = [colunas.join(","), ...linhas.map((l) => colunas.map((c) => celula(l[c])).join(","))].join("\n") + "\n";
+  const corpo = cabecalhoCsv(colunas) + linhas.map((l) => linhaCsv(l, colunas)).join("");
   return new Response(corpo, { headers: { "content-type": "text/csv; charset=utf-8", ...CORS, "cache-control": CACHE } });
 }
 

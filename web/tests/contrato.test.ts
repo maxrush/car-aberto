@@ -40,3 +40,15 @@ describe("openapi.json x código", () => {
     if (nome === "Busca") expect(Object.keys(corpo.itens[0]).sort()).toEqual(Object.keys(schema("ItemBusca").properties).sort());
   });
 });
+
+describe("openapi.json: referências", () => {
+  it("todo $ref aponta para algo que existe", () => {
+    const spec = JSON.parse(readFileSync("public/openapi.json", "utf-8"));
+    const refs = [...JSON.stringify(spec).matchAll(/"\$ref":\s*"#\/([^"]+)"/g)].map((m) => m[1]);
+    expect(refs.length).toBeGreaterThan(5);
+    for (const r of refs) {
+      const destino = r.split("/").reduce((o: any, k: string) => o?.[k], spec);
+      expect(destino, `#/${r}`).toBeDefined();
+    }
+  });
+});

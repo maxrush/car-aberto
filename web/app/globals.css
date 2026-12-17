@@ -21,3 +21,8 @@ table.ficha th, table.ficha td { text-align: left; padding: .45rem .7rem; border
 table.ficha th { width: 18rem; font-weight: 600; color: var(--suave); }
 .selo { display: inline-block; padding: .1rem .5rem; border-radius: 999px; background: #e4efe8; color: var(--verde); font-size: .85rem; }
 .mono { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+form.filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem 1rem; background: #fff; border: 1px solid var(--borda); padding: 1rem; border-radius: 6px; }
+form.filtros label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; color: var(--suave); }
+form.filtros input, form.filtros select { padding: .45rem; font-size: 1rem; border: 1px solid var(--borda); border-radius: 4px; color: var(--tinta); background: #fff; }
+form.filtros button { padding: .6rem 1.3rem; font-size: 1rem; background: var(--verde); color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+.grande { font-size: 1.4rem; margin: .3rem 0; }

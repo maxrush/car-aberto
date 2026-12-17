@@ -63,7 +63,7 @@ export const CONDICOES = new Set(["aguardando_analise", "em_analise", "analisado
 const LIMITE_LINHAS_UF_SEM_MUN = 1_000_000;
 const COLUNAS_BUSCA = ["cod_car_norm", "codigo_ibge", "municipio", "situacao_cadastro", "condicao_norm", "area_do_imovel", "analisado_em",
   "tipo_imovel_rural", "modulos_fiscais", "possivel_deficit_rl", "adesao_pra"];
-const COLUNAS_CSV = ["cod_car_norm", "uf", "codigo_ibge", "municipio", "status", "condicao_norm", "tipo_imovel", "area_ha", "modulos_fiscais",
+export const COLUNAS_CSV = ["cod_car_norm", "uf", "codigo_ibge", "municipio", "status", "condicao_norm", "tipo_imovel", "area_ha", "modulos_fiscais",
   "analisado_em", "possivel_deficit_rl", "adesao_pra"];
 
 function numero(q: URLSearchParams, nome: string): number | undefined {
@@ -139,7 +139,7 @@ export async function buscarTodos(f: Filtros): Promise<Linha[]> {
   return ler(arq, { columns: COLUNAS_BUSCA, filter: filtroParquet(f) });
 }
 
-const item = (r: Linha, uf: string) => ({
+export const item = (r: Linha, uf: string) => ({
   cod_car_norm: r.cod_car_norm, uf, codigo_ibge: Number(r.codigo_ibge), municipio: r.municipio, status: r.situacao_cadastro,
   condicao_norm: r.condicao_norm, tipo_imovel: r.tipo_imovel_rural, area_ha: r.area_do_imovel, modulos_fiscais: r.modulos_fiscais,
   analisado_em: data(r.analisado_em), possivel_deficit_rl: r.possivel_deficit_rl, adesao_pra: r.adesao_pra,

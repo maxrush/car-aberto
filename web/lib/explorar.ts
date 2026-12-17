@@ -1,0 +1,73 @@
+// Prévia antes do download (S3.3 e S3.4): quantos imóveis, tamanho estimado em CSV e GeoJSON, comparação com a base inteira.
+import { buscarTodos, COLUNAS_CSV, item, type Filtros } from "./handlers";
+import { ler, manifest, type Linha } from "./fonte";
+import { cabecalhoCsv, linhaCsv } from "./http";
+
+export const AMOSTRA = 300;
+const ENVELOPE_GEOJSON = '{"type":"FeatureCollection","features":[\n]}\n'.length;
+
+let municipiosCache: Promise<Linha[]> | undefined;
+export function limparCacheMunicipios() { municipiosCache = undefined; }
+const resumo = () => (municipiosCache ??= ler("municipios/resumo.parquet"));
+
+export async function listarMunicipios(uf: string) {
+  return (await resumo())
+    .filter((m) => m.uf === uf)
+    .map((m) => ({ codigo_ibge: Number(m.codigo_ibge), municipio: m.municipio as string, total_imoveis: Number(m.total_imoveis) }))
+    .sort((a, b) => a.municipio.localeCompare(b.municipio, "pt-BR"));
+}
+
+/** n linhas espaçadas por igual ao longo da lista (amostra sistemática, sem sorteio: o resultado é repetível). */
+export function amostrar<T>(lista: T[], n = AMOSTRA): T[] {
+  if (lista.length <= n) return lista;
+  return Array.from({ length: n }, (_, i) => lista[Math.floor((i * lista.length) / n)]);
+}
+
+export type Previa = {
+  total: number;
+  amostra: number;
+  tamanho_estimado_bytes: { csv: number; geojson: number | null };
+  comparacao: { base_nacional_csv_bytes: number; fracao_csv: number; vezes_menor_csv: number | null };
+  avisos: string[];
+};
+
+export async function previa(f: Filtros, linhas?: Linha[]): Promise<Previa> {
+  const todos = linhas ?? (await buscarTodos(f));
+  const n = todos.length;
+  const m = await manifest();
+  const base = Number(m.fontes.temas_ambientais_csv.bytes);
+  const amostra = amostrar(todos).map((r) => item(r, f.uf));
+  const tem = amostra.length > 0;
+
+  const bytes = (s: string) => Buffer.byteLength(s, "utf-8");
+  const csv = tem ? bytes(cabecalhoCsv(COLUNAS_CSV)) + n * (amostra.reduce((a, l) => a + bytes(linhaCsv(l, COLUNAS_CSV)), 0) / amostra.length) : bytes(cabecalhoCsv(COLUNAS_CSV));
+
+  // GeoJSON: atributos medidos na amostra + tamanho médio da geometria do município (publicado no resumo).
+  let geojson: number | null = null;
+  const avisos: string[] = [];
+  if ((m.contagens.ufs_com_geometria as string[]).includes(f.uf.toLowerCase())) {
+    const medias = new Map((await resumo()).map((r) => [Number(r.codigo_ibge), r.geojson_bytes_medio as number | null]));
+    const atributos = tem ? amostra.reduce((a, l) => a + bytes(JSON.stringify({ type: "Feature", properties: l, geometry: null })) - 4 + 2, 0) / amostra.length : 0;
+    let geom = 0;
+    for (const r of todos) geom += medias.get(Number(r.codigo_ibge)) ?? 4; // sem geometria coletada: "null"
+    geojson = ENVELOPE_GEOJSON + n * atributos + geom;
+    if (n > 0) avisos.push("O GeoJSON usa o tamanho médio das geometrias do município: filtros que favorecem imóveis grandes (área mínima alta) tendem a subestimar.");
+  } else {
+    avisos.push(`Sem geometria coletada para ${f.uf}: só CSV por enquanto.`);
+  }
+  return {
+    total: n, amostra: amostra.length,
+    tamanho_estimado_bytes: { csv: Math.round(csv), geojson: geojson === null ? null : Math.round(geojson) },
+    comparacao: { base_nacional_csv_bytes: base, fracao_csv: csv / base, vezes_menor_csv: csv > 0 ? Math.round(base / csv) : null },
+    avisos,
+  };
+}
+
+// Unidades decimais (1 GB = 10^9 B), como em downloads e no Hugging Face.
+export function formatarBytes(b: number): string {
+  const f = (v: number, d: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: d });
+  if (b < 1e3) return `${b} B`;
+  if (b < 1e6) return `${f(b / 1e3, 1)} KB`;
+  if (b < 1e9) return `${f(b / 1e6, 1)} MB`;
+  return `${f(b / 1e9, 2)} GB`;
+}

@@ -11,6 +11,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <a className="marca" href="/">CAR Aberto</a>
             <nav>
               <a href="/">Busca por código</a>
+              <a href="/explorar">Explorar e baixar</a>
               <a href="/api-docs">API</a>
             </nav>
           </div>
