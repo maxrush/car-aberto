@@ -189,3 +189,18 @@ Medido em 17/12/2026, `next start` local lendo `data/out` (disco local, **sem re
 
 - **Pendente:** os arquivos `geom/` já publicados no Hugging Face ainda são os de blocos grandes (`manifest.json` local foi regenerado e **difere** do publicado até o reenvio de ~277 MB). Reenvio não feito: depende do Fábio.
 - Limites da exportação: padrão 10.000 linhas, máximo 50.000. O tempo na Vercel (limite de duração da função) não foi medido.
+
+### Reenvio da geometria e exportação lendo do Hugging Face (17/12/2026)
+
+- `publish_hf --enviar`: só `geom/` (278 MB) e `manifest.json` mudaram; o resto foi pulado por hash. 35 s. `--verificar` ok (Range e CORS); manifesto publicado idêntico ao local; 35 objetos sem divergência de tamanho (SHA-256 não conferido por download).
+- GeoJSON lendo do HF pela rede, `next start` na máquina do Fábio (Brasil), **não** da Vercel:
+
+| Exportação GeoJSON | 1ª vez (a frio) | Repetida |
+|---|---:|---:|
+| SP, Campinas, 2.425 imóveis (3,24 MB) | 10,1 s | 1,8 s |
+| DF, 5.000 (5,75 MB) | 6,7 s | n/m |
+| AC, Rio Branco, 5.000 (3,53 MB) | 7,0 s | n/m |
+| CSV de Campinas | 0,07 s | |
+| Prévia de Campinas | 0,7 s | |
+
+- Leitura: a primeira exportação de GeoJSON por UF paga a abertura dos arquivos e a leitura dos blocos pela rede (6 a 10 s); depois cai para ~2 s. Em função serverless a frio isso se repete. O limite de duração da função na Vercel continua sem medida.
