@@ -22,7 +22,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <main>{children}</main>
         <footer className="rodape">
           Dados públicos do Sicar/MGI (CSV &ldquo;Temas Ambientais&rdquo; e WFS), licença CC-BY. Não há nome, CPF nem CNPJ.
-          Protótipo do Desafio 3 do InovaCAR; não substitui consulta oficial nem análise ambiental.
+          Protótipo do Desafio 3 do InovaCAR; não substitui consulta oficial nem análise ambiental. <a href="/privacidade">Privacidade e fontes</a>.
         </footer>
       </body>
     </html>

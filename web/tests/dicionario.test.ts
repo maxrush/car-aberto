@@ -18,6 +18,10 @@ describe("dicionário (S3.7)", () => {
       expect(c.tabelas.length, c.campo).toBeGreaterThan(0);
     }
   });
+  it("nenhum campo publicado é dado pessoal (nome, documento, contato, titular) — LGPD", () => {
+    const pessoal = /(^|_)(nome|cpf|cnpj|rg|proprietario|posseiro|titular|email|e_mail|telefone|celular|endereco)(_|$)/i;
+    expect(dicionario.map((c) => c.campo).filter((c) => pessoal.test(c))).toEqual([]);
+  });
   it("o campo derivado possivel_deficit_rl e as chaves da ficha estão documentados", () => {
     const nomes = new Set(dicionario.map((c) => c.campo));
     for (const k of ["possivel_deficit_rl", "condicao_norm", "cod_car_norm", "geometry"]) expect(nomes.has(k), k).toBe(true);
