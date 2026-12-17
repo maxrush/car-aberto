@@ -99,3 +99,17 @@ serem de momentos distintos (CSV de 15/12, WFS ao vivo).
 
 Regra de duplicata do WFS conferida contra o CSV: 98 dos 47.736 imóveis de SP com mais de uma linha no CSV
 têm data diferente da linha mantida no WFS.
+
+## Terceira UF: AC (S2.1) e geometrias inválidas (17/12/2026)
+
+- **AC no WFS:** 63.374 imóveis em 7 páginas, ~35 s no total (3,5 a 6 s por página), sem retentativa, sem duplicata.
+- **Cruzamento com o CSV:** 57.494 imóveis no CSV, todos presentes no WFS. O WFS tem 5.880 a mais (CA 5.669, AT 198, PE 13). Status difere em 2; área difere (>0,01) em 12.
+- **Geometrias inválidas (vêm da fonte), tratadas com `ST_MakeValid` + `ST_CollectionExtract(…, 3)` em `geom_to_geoparquet`:**
+
+| UF | Corrigidas | Sem reparo (geometria nula) |
+|---|---|---|
+| DF | 7 | 0 |
+| SP | 495 | 1 |
+| AC | 19 | 0 |
+
+- O imóvel sem reparo é `SP-3509700-6A978D90E62843C79DD9A705BE61D3C8` (183,0999 ha declarados): os 4 pontos colapsam num ponto. Os atributos ficam e a geometria vai nula; os tiles pulam esse caso. Se alguma geometria continuar inválida e não vazia depois da correção, a conversão aborta.

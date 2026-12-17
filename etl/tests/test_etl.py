@@ -150,3 +150,21 @@ def test_geoparquet_remove_duplicata_e_mapeia_condicao(tmp_path):
     assert r["condicoes_sem_mapa"] == [("Grafia nova", 1)]
     assert duckdb.sql(f"select condicao_norm from '{(tmp_path / 'g.parquet').as_posix()}' "
                       f"where cod_car_norm = '{PEQUENA}'").fetchall() == [("analisado_conforme",)]
+
+
+def test_geoparquet_corrige_geometria_invalida(tmp_path):
+    gravata = [[[0, 0], [2, 2], [2, 0], [0, 2], [0, 0]]]  # polígono autointersectante
+    pagina = {"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::4674"}},
+              "features": [{"type": "Feature", "id": "f.1", "geometry": {"type": "Polygon", "coordinates": gravata},
+                            "properties": {"cod_imovel": PEQUENA, "status_imovel": "AT", "dat_criacao": "2026-01-01T00:00:00Z",
+                                           "area": 1.0, "condicao": "Aguardando análise", "uf": "DF", "municipio": "X",
+                                           "cod_municipio_ibge": 5300108, "m_fiscal": 1.0, "tipo_imovel": "IRU"}}]}
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "page_0001.geojson").write_text(json.dumps(pagina), encoding="utf-8")
+    (raw / "meta.json").write_text(json.dumps({"total": 1}))
+    r = geom_to_geoparquet.converter(raw, tmp_path / "g.parquet")
+    assert (r["geometrias_corrigidas"], r["geometrias_sem_reparo"]) == (1, 0)
+    saida = (tmp_path / "g.parquet").as_posix()
+    duckdb.sql("INSTALL spatial; LOAD spatial")
+    assert duckdb.sql(f"select ST_IsValid(geometry), ST_Area(geometry) > 0 from '{saida}'").fetchall() == [(True, True)]

@@ -37,6 +37,20 @@ def converter(raw: Path, destino: Path) -> dict:
         "(PARTITION BY cod_car_norm ORDER BY dat_criacao DESC NULLS LAST, cod_imovel) = 1"
     )
     imoveis = con.execute("SELECT count(*) FROM imoveis").fetchone()[0]
+    # Geometrias inválidas vêm da fonte. Corrige com ST_MakeValid, mantém só polígonos (o resultado
+    # pode virar coleção) e confere o resultado: o relatório traz quantas eram, quantas ficaram.
+    invalidas = con.execute("SELECT count(*) FROM imoveis WHERE NOT ST_IsValid(geometry)").fetchone()[0]
+    con.execute(
+        "UPDATE imoveis SET geometry = ST_CollectionExtract(ST_MakeValid(geometry), 3) "
+        "WHERE NOT ST_IsValid(geometry)"
+    )
+    # Degenerada (vira ponto ou linha): não há polígono a reconstruir. Fica sem geometria, com os
+    # atributos, e a quantidade vai no relatório. Os tiles pulam esses imóveis.
+    sem_reparo = con.execute("SELECT count(*) FROM imoveis WHERE geometry IS NOT NULL AND ST_IsEmpty(geometry)").fetchone()[0]
+    con.execute("UPDATE imoveis SET geometry = NULL WHERE geometry IS NOT NULL AND ST_IsEmpty(geometry)")
+    restantes = con.execute("SELECT count(*) FROM imoveis WHERE geometry IS NOT NULL AND NOT ST_IsValid(geometry)").fetchone()[0]
+    if restantes:
+        raise SystemExit(f"{restantes} geometrias continuam inválidas após ST_MakeValid.")
     con.execute("CREATE TABLE mapa AS SELECT * FROM read_csv(?, header=true, all_varchar=true)", [str(MAPA_CONDICAO)])
     con.execute(
         "CREATE TABLE final AS SELECT i.*, coalesce(m.condicao_norm, 'outro') AS condicao_norm "
@@ -54,7 +68,9 @@ def converter(raw: Path, destino: Path) -> dict:
         [str(tmp)],
     )
     tmp.replace(destino)
-    return {"linhas_wfs": linhas, "imoveis": imoveis, "duplicadas_removidas": linhas - imoveis, "condicoes_sem_mapa": sem_mapa,
+    return {"linhas_wfs": linhas, "imoveis": imoveis, "duplicadas_removidas": linhas - imoveis,
+            "geometrias_corrigidas": invalidas - sem_reparo,
+            "geometrias_sem_reparo": sem_reparo, "condicoes_sem_mapa": sem_mapa,
             "bytes": destino.stat().st_size}
 
 
