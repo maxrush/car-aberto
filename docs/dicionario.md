@@ -12,7 +12,7 @@
 | `codigo_ibge` | atributos | INTEGER | CSV | Código IBGE do município (7 dígitos). No WFS: cod_municipio_ibge. | 1200013 |
 | `area_do_imovel` | atributos | DOUBLE | CSV | Área total do imóvel. Unidade presumida: hectares (a confirmar na documentação oficial). No DF coincide com `area` do WFS (0 diferenças acima de 0,01). | 68.8499 |
 | `registro_car` | atributos | VARCHAR | CSV | Código do imóvel como vem no CSV. Igual a cod_car_norm; mantido por constar do contrato de dados. | AC-1200013-001F0594BF9D428F8E9D280171D6C6C8 |
-| `situacao_cadastro` | atributos | VARCHAR | CSV | Situação do cadastro. AT, PE e SU aparecem no CSV; o WFS ainda tem CA. Significados segundo a proposta (AT ativo, PE pendente, SU suspenso, CA cancelado); RE não está confirmado. | AT |
+| `situacao_cadastro` | atributos | VARCHAR | CSV | Situação do cadastro. AT, PE e SU aparecem no CSV; o WFS ainda tem CA. Significados oficiais (IN MMA nº 2/2014, art. 51; Res. SFB nº 3/2018): AT ativo, PE pendente, SU suspenso, CA cancelado. RE aparece em 1 imóvel e não tem significado confirmado. | AT |
 | `condicao_cadastro` | atributos | VARCHAR | CSV | Condição do cadastro no processo de análise, no texto da fonte (maiúsculas, espaço duplo). 20 valores no CSV. | ANALISADO COM PENDÊNCIAS  AGUARDANDO RETIFICAÇÃO E/OU APRESE |
 | `area_liquida` | atributos | DOUBLE | CSV | Área líquida do imóvel. Só preenchida após análise. Unidade presumida: hectares. Definição exata a confirmar. | 68.8499 |
 | `area_remanescente_vegetacao_nativa` | atributos | DOUBLE | CSV | Área de remanescente de vegetação nativa. Vazia quando o imóvel não foi analisado. Unidade presumida: hectares. | 21.680353 |
@@ -26,7 +26,7 @@
 | `data_alteracao_condicao_cadastro` | atributos | TIMESTAMP WITH TIME ZONE | CSV | Data e hora da última alteração da condição. Vazia em cerca de 46% dos imóveis, sobretudo nos inscritos até 2020. UTC. | None |
 | `area_rural_consolidada` | atributos | DOUBLE | CSV | Área rural consolidada. Unidade presumida: hectares. | 47.169525 |
 | `area_servidao_administrativa` | atributos | DOUBLE | CSV | Área de servidão administrativa. Unidade presumida: hectares. | 0.0 |
-| `tipo_imovel_rural` | atributos | VARCHAR | CSV | Tipo do imóvel. IRU, AST e PCT. Significado das siglas a confirmar (provável: imóvel rural, assentamento, povos e comunidades tradicionais). No WFS: tipo_imovel. | IRU |
+| `tipo_imovel_rural` | atributos | VARCHAR | CSV | Tipo do imóvel: IRU (Imóvel Rural), AST (Assentamento da Reforma Agrária) ou PCT (Povos e Comunidades Tradicionais), conforme o Sicar. No WFS: tipo_imovel. | IRU |
 | `modulos_fiscais` | atributos | DOUBLE | CSV | Área do imóvel em módulos fiscais. No WFS: m_fiscal. | 0.6885 |
 | `area_uso_restrito` | atributos | DOUBLE | CSV | Área de uso restrito. Unidade presumida: hectares. | 0.0 |
 | `area_reserva_legal_averbada` | atributos | DOUBLE | CSV | Área de reserva legal averbada. Unidade presumida: hectares. | 0.0 |
@@ -43,7 +43,7 @@
 | `dat_criacao` | geometria | TIMESTAMP WITH TIME ZONE | WFS | Data e hora de criação do cadastro, em UTC. Equivale a data_inscricao. | 2019-05-14 22:30:08.576000+00:00 |
 | `data_atualizacao` | geometria | TIMESTAMP WITH TIME ZONE | WFS | Data da última atualização. Só existe na camada atual (não no histórico) e pode ser nula. | 2021-08-25 14:06:51.287000+00:00 |
 | `area` | geometria | DOUBLE | WFS | Área do imóvel. Equivale a area_do_imovel. | 9.8043 |
-| `condicao` | geometria | VARCHAR | WFS | Condição do cadastro, em outra grafia que a do CSV (ex.: 'Aguardando análise'). Ainda não mapeada para condicao_norm. | Aguardando análise |
+| `condicao` | geometria | VARCHAR | WFS | Condição do cadastro, em outra grafia que a do CSV (ex.: 'Aguardando análise'). Mapeada para condicao_norm (etl/mapping/condicao.csv). | Aguardando análise |
 | `cod_municipio_ibge` | geometria | INTEGER | WFS | Código IBGE do município. Equivale a codigo_ibge. | 5300108 |
 | `m_fiscal` | geometria | DOUBLE | WFS | Módulos fiscais. Equivale a modulos_fiscais. | 1.9609 |
 | `tipo_imovel` | geometria | VARCHAR | WFS | Tipo do imóvel. Equivale a tipo_imovel_rural. | IRU |

@@ -72,7 +72,7 @@
     "tipo": "VARCHAR",
     "exemplo": "AT",
     "fonte": "CSV",
-    "descricao": "Situação do cadastro. AT, PE e SU aparecem no CSV; o WFS ainda tem CA. Significados segundo a proposta (AT ativo, PE pendente, SU suspenso, CA cancelado); RE não está confirmado."
+    "descricao": "Situação do cadastro. AT, PE e SU aparecem no CSV; o WFS ainda tem CA. Significados oficiais (IN MMA nº 2/2014, art. 51; Res. SFB nº 3/2018): AT ativo, PE pendente, SU suspenso, CA cancelado. RE aparece em 1 imóvel e não tem significado confirmado."
   },
   {
     "campo": "condicao_cadastro",
@@ -212,7 +212,7 @@
     "tipo": "VARCHAR",
     "exemplo": "IRU",
     "fonte": "CSV",
-    "descricao": "Tipo do imóvel. IRU, AST e PCT. Significado das siglas a confirmar (provável: imóvel rural, assentamento, povos e comunidades tradicionais). No WFS: tipo_imovel."
+    "descricao": "Tipo do imóvel: IRU (Imóvel Rural), AST (Assentamento da Reforma Agrária) ou PCT (Povos e Comunidades Tradicionais), conforme o Sicar. No WFS: tipo_imovel."
   },
   {
     "campo": "modulos_fiscais",
@@ -387,7 +387,7 @@
     "tipo": "VARCHAR",
     "exemplo": "Aguardando análise",
     "fonte": "WFS",
-    "descricao": "Condição do cadastro, em outra grafia que a do CSV (ex.: 'Aguardando análise'). Ainda não mapeada para condicao_norm."
+    "descricao": "Condição do cadastro, em outra grafia que a do CSV (ex.: 'Aguardando análise'). Mapeada para condicao_norm (etl/mapping/condicao.csv)."
   },
   {
     "campo": "cod_municipio_ibge",

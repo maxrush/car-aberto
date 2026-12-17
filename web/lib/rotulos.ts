@@ -38,10 +38,11 @@ export const ROTULOS_DATAS: Record<string, string> = {
 
 export const ROTULOS_FONTE: Record<string, string> = { atributos: "Fonte dos atributos", geometria: "Fonte da geometria" };
 
-// Significado conforme a proposta do projeto; a fonte não documenta (a confirmar).
+// Definições oficiais do Sicar (IN MMA nº 2/2014, art. 51; Resolução SFB nº 3/2018; gov.br/car), confirmadas pelo Fábio.
+// "RE" aparece em 1 imóvel do CSV e não tem significado confirmado: a ficha mostra a sigla como está.
 export const STATUS: Record<string, string> = { AT: "Ativo", PE: "Pendente", SU: "Suspenso", CA: "Cancelado" };
 export const TIPOS: Record<string, string> = {
-  IRU: "IRU (provável: imóvel rural)",
-  AST: "AST (provável: assentamento)",
-  PCT: "PCT (provável: povos e comunidades tradicionais)",
+  IRU: "IRU: Imóvel Rural",
+  AST: "AST: Assentamento da Reforma Agrária",
+  PCT: "PCT: Povos e Comunidades Tradicionais",
 };

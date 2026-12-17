@@ -2,7 +2,7 @@ import { CONDICOES } from "@/lib/condicoes";
 import type { Ficha } from "@/lib/handlers";
 import { ROTULOS, ROTULOS_DATAS, ROTULOS_FONTE, ROTULOS_TEMAS, STATUS, TIPOS } from "@/lib/rotulos";
 
-export const URL_DEMONSTRATIVO = "https://consultapublica.car.gov.br/publico/imoveis/index"; // endereço a confirmar; só link
+export const URL_DEMONSTRATIVO = "https://consulta.car.gov.br/"; // só link; o CAR Aberto não acessa esse serviço
 
 const SEM = <span style={{ color: "#5b6b61" }}>Sem informação</span>;
 const num = (v: number | null | undefined, casas = 4) =>
@@ -71,8 +71,8 @@ export function FichaView({ f }: { f: Ficha }) {
       </div>
 
       <p>
-        Demonstrativo oficial: <a href={URL_DEMONSTRATIVO} target="_blank" rel="noopener noreferrer">consulta pública do Sicar</a>{" "}
-        (abre em outro site, que pode exigir captcha; cole o código do imóvel lá). O CAR Aberto não acessa esse serviço.
+        Demonstrativo oficial: <a href={URL_DEMONSTRATIVO} target="_blank" rel="noopener noreferrer">consulta do Sicar</a>{" "}
+        (abre em outro site; a emissão do demonstrativo oficial pode pedir captcha). O CAR Aberto não acessa esse serviço.
       </p>
       <p><a href="/">Nova busca</a></p>
     </>
