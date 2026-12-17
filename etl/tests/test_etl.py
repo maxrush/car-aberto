@@ -510,3 +510,14 @@ def test_verificar_versao_so_acusa_nova_quando_o_etag_muda():
     nova = verificar_versao.comparar({"etag": '"b"', "last_modified": "15/01"}, publicado)
     assert igual["nova_versao"] is False and nova["nova_versao"] is True
     assert nova["versao_publicada"] == "2026-12"
+
+
+def test_percentil_posto_mais_proximo():
+    from car_etl.medir_vercel import percentil, resumir
+    v = list(range(1, 101))
+    assert percentil(v, 50) == 50 and percentil(v, 95) == 95 and percentil(v, 100) == 100
+    assert percentil([7], 95) == 7
+    assert percentil([10, 20, 30, 40], 50) == 20  # n=4: posto 2
+    assert resumir([1, 2, 3, 4, 100])["p95"] == 100
+    with pytest.raises(ValueError):
+        percentil([], 50)

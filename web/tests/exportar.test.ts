@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GET } from "@/app/api/v1/exportar/route";
-import { gerar, medirBytes } from "@/lib/exportar";
+import { gerar, limiteDe, LIMITE_MAXIMO, LIMITE_MAXIMO_GEOJSON, medirBytes } from "@/lib/exportar";
 import { previa } from "@/lib/explorar";
 import { buscarTodos, filtros } from "@/lib/handlers";
 
@@ -71,4 +71,42 @@ describe("estimativa do GeoJSON contra o arquivo real (S3.4/S3.5)", () => {
     console.log(`GEOJSON ${qs}: ${Math.min(linhas.length, limite)} imóveis, real ${real} B, estimado ${est} B, erro ${(erro * 100).toFixed(1)}%`);
     expect(Math.abs(erro)).toBeLessThan(0.3);
   }, 60000);
+});
+
+
+describe("exportação: limite de tempo (S4.5)", () => {
+  it("GeoJSON tem teto próprio; CSV mantém 50.000", () => {
+    const q = (n: number) => new URLSearchParams({ limite: String(n) });
+    expect(limiteDe(q(LIMITE_MAXIMO), "csv")).toBe(LIMITE_MAXIMO);
+    expect(limiteDe(q(LIMITE_MAXIMO_GEOJSON), "geojson")).toBe(LIMITE_MAXIMO_GEOJSON);
+    let erro: any;
+    try { limiteDe(q(LIMITE_MAXIMO_GEOJSON + 1), "geojson"); } catch (e) { erro = e; }
+    expect(erro.status).toBe(400);
+    expect(erro.detalhe).toContain("GeoJSON");
+    expect(limiteDe(new URLSearchParams(), "geojson")).toBeLessThanOrEqual(LIMITE_MAXIMO_GEOJSON);
+  });
+  it("a API devolve 400 para GeoJSON acima do teto, e não um arquivo que estoura o tempo", async () => {
+    const r = await req(`uf=SP&formato=geojson&limite=${LIMITE_MAXIMO_GEOJSON + 1}`);
+    expect(r.status).toBe(400);
+    expect((await r.json()).detalhe).toContain("GeoJSON");
+  });
+  it("estourou o prazo no GeoJSON: fecha como JSON válido, marca truncado e diz quantas feições saíram", async () => {
+    let t = 0;
+    const agora = () => t++; // cada checagem avança 1; prazo 1 deixa passar o 1º lote e corta no 2º
+    const txt = await juntar(gerar(f("uf=DF"), "geojson", 5000, undefined, { prazo: 1, agora }));
+    const fc = JSON.parse(txt);
+    expect(fc.truncado).toBe(true);
+    expect(fc.solicitados).toBe(5000);
+    expect(fc.exportados).toBe(fc.features.length);
+    expect(fc.features.length).toBeGreaterThan(0);
+    expect(fc.features.length).toBeLessThan(5000);
+  });
+  it("sem estourar o prazo, o arquivo não traz a marca de truncado", async () => {
+    const fc = JSON.parse(await juntar(gerar(f("uf=DF"), "geojson", 30, undefined, { prazo: Infinity })));
+    expect(fc.truncado).toBeUndefined();
+    expect(fc.features.length).toBe(30);
+  });
+  it("estourou o prazo no CSV: erro (a conexão cai) em vez de um arquivo cortado em silêncio", async () => {
+    await expect(juntar(gerar(f("uf=DF"), "csv", 5000, undefined, { prazo: -1 }))).rejects.toThrow(/Tempo esgotado/);
+  });
 });

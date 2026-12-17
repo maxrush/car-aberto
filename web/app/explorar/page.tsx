@@ -1,7 +1,7 @@
 import { CONDICOES as TEXTO_CONDICAO } from "@/lib/condicoes";
 import { UFS } from "@/lib/codigo";
 import { formatarBytes, listarMunicipios, previa } from "@/lib/explorar";
-import { LIMITE_MAXIMO, LIMITE_PADRAO, limiteDe, medirBytes } from "@/lib/exportar";
+import { LIMITE_MAXIMO, LIMITE_MAXIMO_GEOJSON, LIMITE_PADRAO, limiteDe, medirBytes } from "@/lib/exportar";
 import { filtros } from "@/lib/handlers";
 import { ErroApi } from "@/lib/http";
 
@@ -29,6 +29,7 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
       resultado = await previa(filtro, undefined, limite);
       msPrevia = Math.round(performance.now() - t0);
       const medir = q.medir === "csv" || q.medir === "geojson" ? q.medir : null;
+      if (medir) limiteDe(usp, medir); // GeoJSON com limite acima do teto não é gerado aqui
       if (medir) {
         const t = Date.now();
         const bytes = await medirBytes(filtro, medir, limite);
@@ -93,7 +94,7 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
             <option value="">Tanto faz</option><option value="true">Sim</option><option value="false">Não</option>
           </select>
         </label>
-        <label>Máximo de linhas no arquivo (até {LIMITE_MAXIMO.toLocaleString("pt-BR")})<input name="limite" inputMode="numeric" defaultValue={v("limite") || LIMITE_PADRAO} /></label>
+        <label>Máximo de linhas no arquivo (até {LIMITE_MAXIMO.toLocaleString("pt-BR")}; GeoJSON até {LIMITE_MAXIMO_GEOJSON.toLocaleString("pt-BR")})<input name="limite" inputMode="numeric" defaultValue={v("limite") || LIMITE_PADRAO} /></label>
         <div><button type="submit">Aplicar</button> <a href="/explorar">Limpar</a></div>
       </form>
 
@@ -120,11 +121,13 @@ export default async function Explorar({ searchParams }: { searchParams: Promise
             const p = new URLSearchParams(usp); p.delete("medir");
             const dl = (fmt: string) => `/api/v1/exportar?${new URLSearchParams([...p.entries(), ["formato", fmt]])}`;
             const med = (fmt: string) => `/explorar?${new URLSearchParams([...p.entries(), ["medir", fmt]])}`;
-            const temGeo = resultado.tamanho_estimado_bytes.geojson !== null;
+            const geoNaUf = resultado.tamanho_estimado_bytes.geojson !== null;
+            const temGeo = geoNaUf && limite <= LIMITE_MAXIMO_GEOJSON;
             return (
               <p>
                 <a className="botao" href={dl("csv")}>Baixar CSV</a>{" "}
                 {temGeo && <a className="botao" href={dl("geojson")}>Baixar GeoJSON</a>}{" "}
+                {geoNaUf && !temGeo && <span className="dica">GeoJSON: reduza o máximo de linhas para até {LIMITE_MAXIMO_GEOJSON.toLocaleString("pt-BR")} (limite de tempo da geração).</span>}{" "}
                 <span className="dica">Medir o tamanho real: <a href={med("csv")}>CSV</a>{temGeo && <>, <a href={med("geojson")}>GeoJSON</a></>} (gera o arquivo sem baixar)</span>
               </p>
             );

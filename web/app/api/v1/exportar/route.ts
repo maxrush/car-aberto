@@ -1,4 +1,4 @@
-import { gerar, limiteDe, medirBytes } from "@/lib/exportar";
+import { gerar, limiteDe, medirBytes, ORCAMENTO_MS } from "@/lib/exportar";
 import { previa } from "@/lib/explorar";
 import { buscarTodos, filtros } from "@/lib/handlers";
 import { CORS, ErroApi, json } from "@/lib/http";
@@ -8,11 +8,12 @@ export const maxDuration = 60;
 
 export async function GET(request: Request) {
   return executar(async () => {
+    const prazo = performance.now() + ORCAMENTO_MS;
     const q = new URL(request.url).searchParams;
     const f = filtros(q);
     const formato = q.get("formato") ?? "csv";
     if (formato !== "csv" && formato !== "geojson") throw new ErroApi(400, "Parâmetro formato inválido.", "csv ou geojson.");
-    const limite = limiteDe(q);
+    const limite = limiteDe(q, formato);
     const linhas = await buscarTodos(f);
 
     if (q.get("medir") === "true") {
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     }
 
     // Antecipa o erro de "sem geometria" para responder 400 em vez de abrir um stream que falha no meio.
-    const gerador = gerar(f, formato, limite, linhas);
+    const gerador = gerar(f, formato, limite, linhas, { prazo });
     const primeiro = await gerador.next();
     const enc = new TextEncoder();
     const corpo = new ReadableStream({

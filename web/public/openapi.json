@@ -606,7 +606,7 @@
     "/exportar": {
       "get": {
         "summary": "Exportar o recorte em CSV ou GeoJSON",
-        "description": "Mesmos filtros de `/busca`. Baixa as primeiras `limite` linhas do recorte, em stream. GeoJSON só para UFs com geometria coletada (hoje DF, SP e AC); coordenadas com 6 casas decimais; imóvel sem geometria sai com `geometry: null`. Com `medir=true` devolve o tamanho real do arquivo (gera sem enviar) e o erro da estimativa de `/busca/preview`.",
+        "description": "Mesmos filtros de `/busca`. Baixa as primeiras `limite` linhas do recorte, em stream. GeoJSON só para UFs com geometria coletada (hoje DF, SP e AC); coordenadas com 6 casas decimais; imóvel sem geometria sai com `geometry: null`. Com `medir=true` devolve o tamanho real do arquivo (gera sem enviar) e o erro da estimativa de `/busca/preview`. Se a geração passar de 50 s, o GeoJSON é fechado como JSON válido com `\"truncado\": true` (e `exportados` e `solicitados`), e o CSV é interrompido com erro de conexão, nunca entregue cortado em silêncio.",
         "parameters": [
           {
             "name": "uf",
@@ -749,7 +749,7 @@
               "maximum": 50000,
               "default": 10000
             },
-            "description": "Máximo de linhas."
+            "description": "Máximo de linhas. Até 50.000 em CSV e **até 20.000 em GeoJSON** (a geometria é lida a cada pedido e o limite de tempo da função é de 60 s; medido na Vercel: 20.000 imóveis de SP levaram 31,6 s). Acima disso a resposta é 400."
           },
           {
             "name": "medir",
