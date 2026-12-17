@@ -9,7 +9,10 @@ Dois cuidados que o driver exige:
    Abaixo dele o mapa não deve desenhar imóveis (usar o resumo por município).
 """
 import argparse
+import gzip
 import json
+import shutil
+import struct
 from pathlib import Path
 
 import duckdb
@@ -28,6 +31,43 @@ def corrigir_cabecalho(arquivo: Path, zoom_min: int, zoom_max: int) -> None:
     with arquivo.open("r+b") as f:
         f.seek(100)
         f.write(bytes([zoom_min, zoom_max]))
+
+
+def corrigir_metadados(arquivo: Path, nome: str, zoom_min: int, zoom_max: int) -> None:
+    """Reescreve o bloco de metadados (TileJSON) com o zoom real, nome e atribuição, e o zoom central do
+    cabeçalho. O GDAL deixa `minzoom 0`, `maxzoom 5` e o nome do arquivo temporário, e o pmtiles.io mostra isso.
+    Layout do arquivo: cabeçalho, diretório raiz, metadados, diretórios de folha, tiles. Só os offsets de
+    folhas e tiles se deslocam; os offsets dentro dos diretórios são relativos a essas seções.
+    """
+    with arquivo.open("rb") as f:
+        h = bytearray(f.read(127))
+        ro, rl, mo, ml, lo, ll, do, dl = struct.unpack("<8Q", h[8:72])
+        if not (ro == 127 and mo == ro + rl and lo == mo + ml and do == lo + ll):
+            raise SystemExit(f"{arquivo}: layout inesperado, metadados não reescritos")
+        f.seek(ro)
+        raiz = f.read(rl)
+        f.seek(mo)
+        meta = json.loads(gzip.decompress(f.read(ml)))
+        meta.update({"name": nome, "description": "Imóveis do Cadastro Ambiental Rural (CAR), camada imoveis",
+                     "minzoom": str(zoom_min), "maxzoom": str(zoom_max),
+                     "attribution": "Fonte: Sicar/MGI (CC-BY). CAR Aberto"})
+        centro = meta["center"].split(",")
+        meta["center"] = f"{centro[0]},{centro[1]},{zoom_min}"
+        for camada in meta.get("vector_layers", []):
+            camada.update({"minzoom": zoom_min, "maxzoom": zoom_max})
+        novo = gzip.compress(json.dumps(meta, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        h[32:40] = struct.pack("<Q", len(novo))
+        h[40:48] = struct.pack("<Q", ro + rl + len(novo))  # início das folhas
+        h[56:64] = struct.pack("<Q", ro + rl + len(novo) + ll)  # início dos tiles
+        h[118] = zoom_min  # zoom central
+        tmp = arquivo.with_suffix(".meta.tmp")
+        with tmp.open("wb") as g:
+            g.write(h)
+            g.write(raiz)
+            g.write(novo)
+            f.seek(lo)
+            shutil.copyfileobj(f, g, 1 << 22)
+    tmp.replace(arquivo)
 
 
 def completude(arquivo: Path, esperado: int, zoom_min: int, zoom_max: int) -> dict[int, int]:
@@ -55,6 +95,7 @@ def gerar(geom: Path, destino: Path, zoom_min: int = 8, zoom_max: int = 14) -> d
     )
     info = inspecionar(tmp)  # lê o diretório, não o cabeçalho
     corrigir_cabecalho(tmp, info["zoom_min"], info["zoom_max"])
+    corrigir_metadados(tmp, f"car-aberto {destino.stem}", info["zoom_min"], info["zoom_max"])
     por_zoom = completude(tmp, esperado, info["zoom_min"], info["zoom_max"])
     tmp.replace(destino)
     completos = [z for z, n in por_zoom.items() if n == esperado]
@@ -68,11 +109,21 @@ def gerar(geom: Path, destino: Path, zoom_min: int = 8, zoom_max: int = 14) -> d
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--uf", required=True, type=str.lower, choices=config.UFS)
+    ap.add_argument("--corrigir-existentes", action="store_true", help="só corrige cabeçalho e metadados de data/out/tiles/*.pmtiles")
+    ap.add_argument("--uf", type=str.lower, choices=config.UFS)
     ap.add_argument("--zoom-min", type=int, default=8)
     ap.add_argument("--zoom-max", type=int, default=14)
     args = ap.parse_args()
     out = config.DATA_DIR / "out"
+    if args.corrigir_existentes:
+        for arq in sorted((out / "tiles").glob("uf=*.pmtiles")):
+            info = inspecionar(arq)
+            corrigir_cabecalho(arq, info["zoom_min"], info["zoom_max"])
+            corrigir_metadados(arq, f"car-aberto {arq.stem}", info["zoom_min"], info["zoom_max"])
+            print(arq.name, "corrigido:", info["zoom_min"], info["zoom_max"])
+        return
+    if not args.uf:
+        ap.error("informe --uf ou --corrigir-existentes")
     r = gerar(out / "geom" / f"uf={args.uf}" / "imoveis.parquet", out / "tiles" / f"uf={args.uf}.pmtiles",
               args.zoom_min, args.zoom_max)
     print(json.dumps(r, indent=1))

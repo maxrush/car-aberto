@@ -294,6 +294,17 @@ def test_tiles_gera_pmtiles_com_cabecalho_corrigido_e_completude(tmp_path):
     cab = arq.read_bytes()[:127]
     assert (cab[100], cab[101]) == (8, 10)  # cabeçalho com o zoom real, não 0 e 5
     assert tiles_check.inspecionar(arq)["zoom_max"] == 10
+    # metadados (TileJSON, o que o pmtiles.io mostra) também com o zoom real, nome e atribuição
+    import gzip, struct
+    ro, rl, mo, ml = struct.unpack("<4Q", cab[8:40])
+    meta = json.loads(gzip.decompress(arq.read_bytes()[mo:mo + ml]))
+    assert (meta["minzoom"], meta["maxzoom"], meta["name"]) == ("8", "10", "car-aberto uf=df")
+    assert (meta["vector_layers"][0]["minzoom"], meta["vector_layers"][0]["maxzoom"]) == (8, 10) and "Sicar" in meta["attribution"]
+    assert cab[118] == 8
+    # offsets deslocados continuam certos: os tiles decodificam e a contagem bate com a do cabeçalho
+    assert tiles_check.inspecionar(arq)["tiles"] == struct.unpack("<Q", cab[72:80])[0] > 0
+    r2 = tiles.completude(arq, 3, 8, 10)  # GDAL ainda lê o arquivo reescrito
+    assert r2[10] == 3
 
 
 def test_resumo_municipios_conta_por_status_condicao_e_janela(tmp_path):
