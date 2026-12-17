@@ -268,3 +268,6 @@ Conferências: toda mudança de área coincide, no mesmo instante, com uma retif
 - Servidor de produção local (`next build` + `next start`): `/api/v1/mudancas` 145 ms a frio e 7 a 70 ms depois; `mes=2020-01` dá 404; `mes=../x` dá 400. Página em 18 ms de leitura (arquivo de 4 KB; **não medido** com um changelog nacional de dezenas de MB).
 - A tela mostra o método numa faixa no topo e "não medido" (não 0) nos tipos que o método não cobre. UF fora da cobertura (ex.: SP) recebe aviso explícito.
 - Verificado no navegador a 1707 px: sem estouro horizontal, console só com erro de extensão. **Não verificado a 800 px.**
+
+### Publicação do changelog (S4.2, 17/12/2026)
+`mudancas/changelog_2026-12.parquet` (4.294 bytes) e `.meta.json` copiados para `data/out/mudancas/`, manifest regenerado (37 arquivos, `--validar` ok) e `publish_hf --enviar --verificar`: saída 0, 0 ocorrências do token no log, só `mudancas/` foi enviado (o resto tinha hash idêntico). Conferido: manifest publicado (raiz e `2026-12/`) idêntico ao local; tamanho remoto = local; a API lida direto do Hugging Face (`CAR_DATA_BASE=…/main/2026-12`, sem override) passa nos 7 testes de `/mudancas`. SHA-256 dos arquivos publicados não conferido por download.

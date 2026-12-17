@@ -33,8 +33,8 @@ export default function Privacidade() {
         <li>Sem contas, sem login, sem cookies e sem ferramentas de análise de uso no código do site.</li>
         <li>O <a href="/mapa">mapa</a> faz o navegador de quem o abre buscar dados diretamente em dois serviços de terceiros: o <strong>OpenFreeMap</strong> (mapa de fundo) e o <strong>Hugging Face</strong> (tiles do CAR). Nessas chamadas, o endereço IP do visitante chega a esses serviços, como em qualquer página da web.</li>
         <li>As demais páginas e a API leem os arquivos de dados no Hugging Face a partir do servidor do site.</li>
-        <li>Hospedagem do site em produção: <strong>A confirmar</strong>. Quando houver, o provedor terá os registros de acesso que lhe são próprios; o que ele guarda e por quanto tempo será indicado aqui.</li>
-        <li>Canal para pedidos de titulares de dados: <strong>A confirmar</strong> antes da abertura ao público.</li>
+        <li>O site fica hospedado na <strong>Vercel</strong> (plano Hobby), que mantém apenas os registros técnicos padrão de requisição HTTP da plataforma. O CAR Aberto não acrescenta outros registros de acesso.</li>
+        <li>Solicitações sobre dados (correção, dúvida ou pedido de remoção): <a href="mailto:fabio@studiorush.com.br">fabio@studiorush.com.br</a>. Quando o código for aberto, também pelas Issues do repositório no GitHub.</li>
       </ul>
 
       <h2 id="fontes">Fontes oficiais</h2>

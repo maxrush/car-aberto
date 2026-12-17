@@ -19,9 +19,15 @@ describe("privacidade (S4.6)", () => {
     expect(FONTES.some((f) => f.url === URL_DEMONSTRATIVO)).toBe(true);
     expect(html).toContain("geoserver.car.gov.br/geoserver/sicar/wfs");
   });
-  it("a contagem de campos vem do dicionário e o que ainda não se sabe aparece como A confirmar", () => {
+  it("a contagem de campos vem do dicionário e não sobra pendência na página", () => {
     expect(html).toContain(`${dicionario.length} campos`);
-    expect((html.match(/A confirmar/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(html).not.toContain("A confirmar");
+  });
+  it("diz o que a hospedagem registra e dá um canal para solicitações", () => {
+    expect(html).toContain("Vercel");
+    expect(html).toContain("registros técnicos padrão de requisição HTTP");
+    expect(html).toContain('href="mailto:fabio@studiorush.com.br"');
+    expect(html).toContain("Issues do repositório");
   });
   it("declara os terceiros que o mapa aciona", () => {
     expect(html).toContain("OpenFreeMap");

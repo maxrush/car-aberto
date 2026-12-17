@@ -8,7 +8,11 @@ const get = async (qs: string) => {
   try { return await mudancas(new URLSearchParams(qs)); } catch (e) { return erro(e); }
 };
 
-beforeAll(() => { process.env.CAR_MUDANCAS_BASE = path.resolve(__dirname, "../../data/staging/mudancas"); });
+// CAR_TESTE_REMOTO=1 + CAR_DATA_BASE=<URL do HF>: lê o changelog publicado, sem o override local.
+beforeAll(() => {
+  if (process.env.CAR_TESTE_REMOTO) delete process.env.CAR_MUDANCAS_BASE;
+  else process.env.CAR_MUDANCAS_BASE = path.resolve(__dirname, "../../data/out/mudancas");
+});
 
 describe("/mudancas", () => {
   it("devolve contagens por tipo e declara que é simulado, sem esconder o que não cobre", async () => {
