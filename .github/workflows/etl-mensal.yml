@@ -1,0 +1,55 @@
+# ETL mensal do CAR Aberto: DESLIGADO. Só roda quando alguém aciona "Run workflow" (workflow_dispatch).
+# Não há schedule, push nem pull_request, e nenhum passo usa segredos nem publica no Hugging Face.
+# A execução padrão do ETL é local (ver README): a cota de Actions é limitada e a coleta do WFS,
+# os tiles e a publicação ficam fora daqui de propósito.
+name: ETL mensal (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      etapa:
+        description: "verificar: compara o ETag do CSV com o manifest publicado (rápido, não baixa nada). atributos: baixa o CSV (3,6 GB) e converte para Parquet, sem publicar."
+        type: choice
+        options: [verificar, atributos]
+        default: verificar
+
+permissions:
+  contents: read
+
+concurrency:
+  group: etl-mensal
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      nova_versao: ${{ steps.versao.outputs.nova_versao }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ./etl
+      - id: versao
+        run: python -m car_etl.verificar_versao
+        working-directory: etl
+
+  atributos:
+    needs: verificar
+    if: ${{ inputs.etapa == 'atributos' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e "./etl[test]"
+      - run: python -m pytest etl/tests
+      - run: python -m car_etl.download_temas
+        working-directory: etl
+      - run: python -m car_etl.temas_to_parquet
+        working-directory: etl
+      - run: du -sh data/out/atributos

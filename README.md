@@ -4,8 +4,9 @@ Camada leve de dados do Cadastro Ambiental Rural (CAR). Protótipo para o Desafi
 Uma vez por mês um ETL lê as bases públicas oficiais e gera arquivos leves (Parquet, GeoParquet, PMTiles),
 que serão servidos por uma API e um site com filtros antes do download.
 
-**Estado atual:** CSV nacional em Parquet por UF, geometria de DF, SP e AC, indicadores, índice de códigos, manifest,
-PMTiles e script de publicação (modo seco). API, site e publicação ainda não existem.
+**Estado atual:** ETL completo (CSV nacional em Parquet por UF, geometria de DF, SP e AC, indicadores, índice, changelog, manifest, PMTiles),
+dados publicados no Hugging Face (`maxrush/car-aberto`), API REST e site em Next.js (busca, ficha, explorar e baixar, mapa, dicionário,
+mudanças, economia, privacidade). Falta o deploy na Vercel e medir de lá.
 
 ## Fontes
 
@@ -38,6 +39,16 @@ python -m venv .venv
 
 Os dados ficam em `data/`, que não é versionado. O WFS é instável: se a coleta cair, rode o mesmo comando
 de novo e ela continua das páginas que já estão salvas.
+
+## Automação mensal
+
+A execução padrão é **local**: os comandos acima, num PC, uma vez por mês. O repositório traz `.github/workflows/etl-mensal.yml`, mas ele está
+**desligado**: só roda se alguém clicar em *Run workflow* (`workflow_dispatch`), sem agenda (`schedule`) e sem segredos. A cota de minutos do
+GitHub Actions é limitada, e a coleta do WFS, os tiles e a publicação no Hugging Face ficam fora do workflow de propósito.
+
+Duas etapas, à escolha de quem aciona: `verificar` compara o ETag do CSV da fonte com o do manifest publicado (rápido, não baixa nada);
+`atributos` baixa o CSV (3,6 GB), converte para Parquet e roda os testes, sem publicar. **Ainda não foi executado no GitHub** (o repositório
+ainda não tem remoto): o espaço em disco e a memória do runner para a conversão não foram testados. Local: `python -m car_etl.verificar_versao`.
 
 ## LGPD
 

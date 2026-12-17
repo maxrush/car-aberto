@@ -1,6 +1,7 @@
 import csv
 import json
 import ssl
+from pathlib import Path
 
 import duckdb
 import pyarrow as pa
@@ -471,3 +472,41 @@ def test_referencias_somam_o_tamanho_real_das_paginas_do_wfs(tmp_path):
     ref = referencias.gerar(tmp_path, tmp_path / "saida" / "ref.json")
     assert ref["wfs_geojson"] == {"DF": {"bytes": 150, "paginas": 2, "imoveis": 7}}
     assert json.loads((tmp_path / "saida" / "ref.json").read_text(encoding="utf-8"))["mapa_medido"]["nao_ao_vivo"] is True
+
+
+# --- S4.4: workflow mensal desligado ----------------------------------------------------------
+
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "etl-mensal.yml"
+
+
+def _wf():
+    import yaml
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def test_workflow_so_roda_a_mao_e_sem_segredos():
+    wf = _wf()
+    gatilhos = wf.get("on", wf.get(True))  # YAML 1.1 lê a chave `on` como True
+    assert set(gatilhos) == {"workflow_dispatch"}
+    assert wf["permissions"] == {"contents": "read"}
+    texto = WORKFLOW.read_text(encoding="utf-8")
+    assert "secrets." not in texto and "HF_TOKEN" not in texto
+    assert "publish_hf" not in texto  # publicar continua sendo uma ação local e deliberada
+
+
+def test_workflow_chama_so_modulos_que_existem():
+    import re
+    texto = WORKFLOW.read_text(encoding="utf-8")
+    modulos = set(re.findall(r"python -m car_etl\.(\w+)", texto))
+    assert {"verificar_versao", "download_temas", "temas_to_parquet"} <= modulos
+    for m in modulos:
+        assert (Path(__file__).resolve().parents[1] / "car_etl" / f"{m}.py").exists(), m
+
+
+def test_verificar_versao_so_acusa_nova_quando_o_etag_muda():
+    from car_etl import verificar_versao
+    publicado = {"versao": "2026-12", "fontes": {"temas_ambientais_csv": {"etag": '"a"', "last_modified": "15/12"}}}
+    igual = verificar_versao.comparar({"etag": '"a"', "last_modified": "15/12"}, publicado)
+    nova = verificar_versao.comparar({"etag": '"b"', "last_modified": "15/01"}, publicado)
+    assert igual["nova_versao"] is False and nova["nova_versao"] is True
+    assert nova["versao_publicada"] == "2026-12"
