@@ -12,10 +12,9 @@ from pathlib import Path
 import duckdb
 
 from . import config
-from .normalize import COD_REGEX
+from .normalize import CHAVE_CONDICAO_SQL, COD_REGEX, MAPA_CONDICAO
 
 FUSO = "America/Sao_Paulo"
-MAPA = Path(__file__).resolve().parents[1] / "mapping" / "condicao.csv"
 
 TEXTO = ["uf", "municipio", "registro_car", "situacao_cadastro", "condicao_cadastro",
          "solicitacao_adesao_pra", "tipo_imovel_rural"]
@@ -56,7 +55,7 @@ def converter(csv: Path, destino: Path, staging: Path) -> dict:
         raise SystemExit(f"{ruins} linhas com código do CAR fora do formato UF-IBGE-32HEX.")
 
     con.execute(
-        "CREATE TABLE mapa AS SELECT * FROM read_csv(?, header=true, all_varchar=true)", [str(MAPA)]
+        "CREATE TABLE mapa AS SELECT * FROM read_csv(?, header=true, all_varchar=true)", [str(MAPA_CONDICAO)]
     )
     utc = ", ".join(f"{d} AT TIME ZONE '{FUSO}' AS {d}" for d in DATAS)
     con.execute(r"""
@@ -75,8 +74,8 @@ def converter(csv: Path, destino: Path, staging: Path) -> dict:
                a.data_alteracao_condicao_cadastro AT TIME ZONE '__FUSO__' AS analisado_em
         FROM atual a
         LEFT JOIN mapa m
-          ON m.condicao_original = trim(regexp_replace(a.condicao_cadastro, '\s+', ' ', 'g'))
-    """.replace("__UTC__", utc).replace("__FUSO__", FUSO))
+          ON m.condicao_original = __CHAVE__
+    """.replace("__UTC__", utc).replace("__CHAVE__", CHAVE_CONDICAO_SQL.format(col="a.condicao_cadastro")).replace("__FUSO__", FUSO))
 
     sem_mapa = con.execute(
         "SELECT condicao_cadastro, count(*) FROM imoveis WHERE condicao_norm = 'outro' GROUP BY 1"

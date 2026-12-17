@@ -51,3 +51,51 @@ guarda quantas linhas o código tinha.
 
 O código é idêntico nas duas fontes, sem transformação. As datas do CSV são horário de Brasília: convertidas
 de `America/Sao_Paulo` para UTC, batem com o WFS em 19.352 dos 19.353 imóveis. Conferido só no DF.
+
+## 17/12/2026: recorte de município x CSV nacional (S1.11)
+
+Comando: `python -m car_etl.medir`. A "leitura Range" soma os bytes comprimidos dos blocos do Parquet que contêm
+o município, lidos dos metadados: é o que uma leitura por HTTP Range transferiria. **Estimativa**; medir de
+verdade depois de publicar. A consulta é local, em DuckDB.
+
+| Município | Imóveis | Consulta local | Leitura Range (estim.) | Recorte em CSV | Fração do CSV nacional (3.606.715.979 B) |
+|---|---:|---:|---:|---:|---:|
+| Brasília (DF) | 19.353 | 0,01 s | 1.930 KB (de 2 MB da UF) | 7.182 KB | 1/490 |
+| Campinas (SP) | 2.425 | 0,01 s | 2.281 KB (de 50 MB da UF) | 981 KB | 1/3.592 |
+| Sorriso (MT) | 2.268 | 0,01 s | 2.218 KB (de 19 MB da UF) | 912 KB | 1/3.863 |
+
+A leitura de um município pequeno é maior que o próprio recorte (cerca de 2,2 MB contra 0,9 MB), porque cada
+bloco do Parquet tem 20.000 linhas e cobre vários municípios. Blocos menores devem reduzir isso; testar antes
+de publicar.
+
+## 17/12/2026: geometria de SP e cruzamento (S1.12)
+
+Comandos: `python -m car_etl.wfs_collect --uf sp` e `python -m car_etl.geom_to_geoparquet --uf sp`.
+
+| Item | Valor |
+|---|---|
+| Imóveis no WFS | 475.026 em 48 páginas, 660 MB de GeoJSON |
+| Tempo de coleta | cerca de 27 min (08:07 a 08:34), serial, pausa de 3 s; 8 a 45 s por página; nenhuma retentativa |
+| GeoParquet (zstd) | 251.870.816 bytes, 475.018 imóveis |
+| Geometrias inválidas | 496 (DF: 7); vindas da fonte |
+| Códigos repetidos no WFS | 8 pares (versão antiga e retificada); fica o de `dat_criacao` mais recente |
+
+O tempo por página sobe com o `startIndex` (a paginação ordenada do GeoServer fica mais lenta): ~8 s no início
+e até 45 s no fim. Com o limite de 120 s por requisição ainda coube, mas UFs maiores (MG, BA) podem não caber.
+
+| Cruzamento CSV x WFS | DF | SP |
+|---|---:|---:|
+| CSV | 19.353 | 438.770 |
+| WFS | 21.057 | 475.018 |
+| Nos dois | 19.353 | 438.770 |
+| CSV sem geometria | 0 | 0 |
+| Só no WFS | 1.704 | 36.248 (cancelados 23.077, ativos 13.063) |
+| Datas iguais após converter para UTC | 19.352 de 19.353 | 438.239 de 438.770 |
+| Área com diferença > 0,01 | 0 | 271 |
+| Situação diferente | 5 | 152 |
+
+O CSV traz só 8 cancelados no país; o WFS traz os cancelados. As diferenças restantes vêm de os dois arquivos
+serem de momentos distintos (CSV de 15/12, WFS ao vivo).
+
+Regra de duplicata do WFS conferida contra o CSV: 98 dos 47.736 imóveis de SP com mais de uma linha no CSV
+têm data diferente da linha mantida no WFS.

@@ -1,44 +1,54 @@
-# Dicionário de dados (v0, gerado por `python -m car_etl.perfil`)
+# Dicionário de dados (gerado por `python -m car_etl.perfil`)
 
-8.273.658 imóveis (uma linha por imóvel). Descrições de cada campo entram na S1.10.
+8.273.658 imóveis, uma linha por imóvel. Descrições em `etl/mapping/campos.json`; "a confirmar" marca o que a fonte não documenta.
 
 ## Campos
 
-| Campo | Tipo |
-|---|---|
-| `cod_car_norm` | VARCHAR |
-| `uf` | VARCHAR |
-| `municipio` | VARCHAR |
-| `codigo_ibge` | INTEGER |
-| `area_do_imovel` | DOUBLE |
-| `registro_car` | VARCHAR |
-| `situacao_cadastro` | VARCHAR |
-| `condicao_cadastro` | VARCHAR |
-| `area_liquida` | DOUBLE |
-| `area_remanescente_vegetacao_nativa` | DOUBLE |
-| `area_reserva_legal_proposta` | DOUBLE |
-| `area_preservacao_permanente` | DOUBLE |
-| `area_nao_classificada` | DOUBLE |
-| `solicitacao_adesao_pra` | VARCHAR |
-| `latitude` | DOUBLE |
-| `longitude` | DOUBLE |
-| `data_inscricao` | TIMESTAMP WITH TIME ZONE |
-| `data_alteracao_condicao_cadastro` | TIMESTAMP WITH TIME ZONE |
-| `area_rural_consolidada` | DOUBLE |
-| `area_servidao_administrativa` | DOUBLE |
-| `tipo_imovel_rural` | VARCHAR |
-| `modulos_fiscais` | DOUBLE |
-| `area_uso_restrito` | DOUBLE |
-| `area_reserva_legal_averbada` | DOUBLE |
-| `area_reserva_legal_aprovada_nao_averbada` | DOUBLE |
-| `area_pousio` | DOUBLE |
-| `data_ultima_retificacao` | TIMESTAMP WITH TIME ZONE |
-| `registros_na_fonte` | BIGINT |
-| `condicao_norm` | VARCHAR |
-| `adesao_pra` | BOOLEAN |
-| `analisado_em` | TIMESTAMP WITH TIME ZONE |
+| Campo | Tabelas | Tipo | Fonte | Descrição | Exemplo |
+|---|---|---|---|---|---|
+| `cod_car_norm` | atributos, geometria | VARCHAR | CSV e WFS | Código do imóvel no CAR, no formato UF-IBGE-32 hex. Chave de junção entre as fontes; idêntico nas duas. | DF-5300108-0000AE7221F4458582BE077E36495213 |
+| `uf` | atributos, geometria | VARCHAR | CSV e WFS | Sigla da UF do imóvel. | df |
+| `municipio` | atributos, geometria | VARCHAR | CSV e WFS | Nome do município. No CSV vem em maiúsculas; no WFS, com capitalização normal. | Brasília |
+| `codigo_ibge` | atributos | INTEGER | CSV | Código IBGE do município (7 dígitos). No WFS: cod_municipio_ibge. | 1200013 |
+| `area_do_imovel` | atributos | DOUBLE | CSV | Área total do imóvel. Unidade presumida: hectares (a confirmar na documentação oficial). No DF coincide com `area` do WFS (0 diferenças acima de 0,01). | 68.8499 |
+| `registro_car` | atributos | VARCHAR | CSV | Código do imóvel como vem no CSV. Igual a cod_car_norm; mantido por constar do contrato de dados. | AC-1200013-001F0594BF9D428F8E9D280171D6C6C8 |
+| `situacao_cadastro` | atributos | VARCHAR | CSV | Situação do cadastro. AT, PE e SU aparecem no CSV; o WFS ainda tem CA. Significados segundo a proposta (AT ativo, PE pendente, SU suspenso, CA cancelado); RE não está confirmado. | AT |
+| `condicao_cadastro` | atributos | VARCHAR | CSV | Condição do cadastro no processo de análise, no texto da fonte (maiúsculas, espaço duplo). 20 valores no CSV. | ANALISADO COM PENDÊNCIAS  AGUARDANDO RETIFICAÇÃO E/OU APRESE |
+| `area_liquida` | atributos | DOUBLE | CSV | Área líquida do imóvel. Só preenchida após análise. Unidade presumida: hectares. Definição exata a confirmar. | 68.8499 |
+| `area_remanescente_vegetacao_nativa` | atributos | DOUBLE | CSV | Área de remanescente de vegetação nativa. Vazia quando o imóvel não foi analisado. Unidade presumida: hectares. | 21.680353 |
+| `area_reserva_legal_proposta` | atributos | DOUBLE | CSV | Área de reserva legal proposta. Unidade presumida: hectares. | 0.0 |
+| `area_preservacao_permanente` | atributos | DOUBLE | CSV | Área de preservação permanente (APP). Unidade presumida: hectares. | 0.0 |
+| `area_nao_classificada` | atributos | DOUBLE | CSV | Área não classificada nos temas. Unidade presumida: hectares. | 0.0 |
+| `solicitacao_adesao_pra` | atributos | VARCHAR | CSV | Se há solicitação de adesão ao Programa de Regularização Ambiental, como na fonte: Sim ou Nao. | Sim |
+| `latitude` | atributos | DOUBLE | CSV | Latitude do imóvel, em graus. Sistema de referência não informado na fonte (a confirmar). | -9.92906654 |
+| `longitude` | atributos | DOUBLE | CSV | Longitude do imóvel, em graus. Sistema de referência não informado na fonte (a confirmar). | -67.09328773 |
+| `data_inscricao` | atributos | TIMESTAMP WITH TIME ZONE | CSV | Data e hora da inscrição do imóvel no CAR. UTC (a fonte traz horário de Brasília). No WFS: dat_criacao. | 2016-08-04 02:06:29.500000+00:00 |
+| `data_alteracao_condicao_cadastro` | atributos | TIMESTAMP WITH TIME ZONE | CSV | Data e hora da última alteração da condição. Vazia em cerca de 46% dos imóveis, sobretudo nos inscritos até 2020. UTC. | None |
+| `area_rural_consolidada` | atributos | DOUBLE | CSV | Área rural consolidada. Unidade presumida: hectares. | 47.169525 |
+| `area_servidao_administrativa` | atributos | DOUBLE | CSV | Área de servidão administrativa. Unidade presumida: hectares. | 0.0 |
+| `tipo_imovel_rural` | atributos | VARCHAR | CSV | Tipo do imóvel. IRU, AST e PCT. Significado das siglas a confirmar (provável: imóvel rural, assentamento, povos e comunidades tradicionais). No WFS: tipo_imovel. | IRU |
+| `modulos_fiscais` | atributos | DOUBLE | CSV | Área do imóvel em módulos fiscais. No WFS: m_fiscal. | 0.6885 |
+| `area_uso_restrito` | atributos | DOUBLE | CSV | Área de uso restrito. Unidade presumida: hectares. | 0.0 |
+| `area_reserva_legal_averbada` | atributos | DOUBLE | CSV | Área de reserva legal averbada. Unidade presumida: hectares. | 0.0 |
+| `area_reserva_legal_aprovada_nao_averbada` | atributos | DOUBLE | CSV | Área de reserva legal aprovada e não averbada. Unidade presumida: hectares. | 0.0 |
+| `area_pousio` | atributos | DOUBLE | CSV | Área em pousio. Unidade presumida: hectares. | 0.0 |
+| `data_ultima_retificacao` | atributos | TIMESTAMP WITH TIME ZONE | CSV | Data e hora da última retificação. Vazia em 0 imóveis. UTC. | 2016-08-04 02:06:29.500000+00:00 |
+| `registros_na_fonte` | atributos | BIGINT | derivado | Quantas linhas o código tinha no CSV, que traz uma linha por alteração de condição. O projeto mantém só a mais recente. | 1 |
+| `condicao_norm` | atributos, geometria | VARCHAR | derivado | Condição agrupada em categorias. Agrupamento feito pelo projeto, não pela fonte. | aguardando_analise |
+| `adesao_pra` | atributos | BOOLEAN | derivado | Mesmo dado em booleano. Indica solicitação de adesão, não adesão concluída. | True |
+| `analisado_em` | atributos | TIMESTAMP WITH TIME ZONE | derivado | Mesmo valor, usado no filtro 'analisado desde'. Não significa que o imóvel foi analisado: depende só da data de alteração da condição. | None |
+| `cod_imovel` | geometria | VARCHAR | WFS | Código do imóvel como vem no WFS. Igual a cod_car_norm. | DF-5300108-0000AE7221F4458582BE077E36495213 |
+| `status_imovel` | geometria | VARCHAR | WFS | Situação do cadastro (AT, PE, SU, CA; no histórico também RE). Equivale a situacao_cadastro. | AT |
+| `dat_criacao` | geometria | TIMESTAMP WITH TIME ZONE | WFS | Data e hora de criação do cadastro, em UTC. Equivale a data_inscricao. | 2019-05-14 22:30:08.576000+00:00 |
+| `data_atualizacao` | geometria | TIMESTAMP WITH TIME ZONE | WFS | Data da última atualização. Só existe na camada atual (não no histórico) e pode ser nula. | 2021-08-25 14:06:51.287000+00:00 |
+| `area` | geometria | DOUBLE | WFS | Área do imóvel. Equivale a area_do_imovel. | 9.8043 |
+| `condicao` | geometria | VARCHAR | WFS | Condição do cadastro, em outra grafia que a do CSV (ex.: 'Aguardando análise'). Ainda não mapeada para condicao_norm. | Aguardando análise |
+| `cod_municipio_ibge` | geometria | INTEGER | WFS | Código IBGE do município. Equivale a codigo_ibge. | 5300108 |
+| `m_fiscal` | geometria | DOUBLE | WFS | Módulos fiscais. Equivale a modulos_fiscais. | 1.9609 |
+| `tipo_imovel` | geometria | VARCHAR | WFS | Tipo do imóvel. Equivale a tipo_imovel_rural. | IRU |
+| `geometry` | geometria | VARCHAR | WFS | Contorno do imóvel (MultiPolygon, EPSG:4674, ordem lon/lat). Existe só para as UFs coletadas. | MULTIPOLYGON (((-47.79738734 -15.96258249, -47.79639143 -15. |
 
-## `situacao_cadastro`
+## Valores de `situacao_cadastro`
 
 | Valor | Imóveis |
 |---|---:|
@@ -47,7 +57,7 @@
 | SU | 135766 |
 | RE | 1 |
 
-## `condicao_cadastro`
+## Valores de `condicao_cadastro`
 
 | Valor | Imóveis |
 |---|---:|
@@ -72,7 +82,7 @@
 | CANCELADO POR DECISÃO ADMINISTRATIVA | 8 |
 | ANALISADO  EM REGULARIZAÇÃO AMBIENTAL (LEI Nº 12.651/2012)  COM ATIVOS AMBIENTAIS | 2 |
 
-## `condicao_norm`
+## Valores de `condicao_norm`
 
 | Valor | Imóveis |
 |---|---:|
@@ -84,7 +94,7 @@
 | retificacao | 5625 |
 | cancelado | 8 |
 
-## `tipo_imovel_rural`
+## Valores de `tipo_imovel_rural`
 
 | Valor | Imóveis |
 |---|---:|
@@ -92,7 +102,7 @@
 | AST | 27196 |
 | PCT | 3604 |
 
-## `solicitacao_adesao_pra`
+## Valores de `solicitacao_adesao_pra`
 
 | Valor | Imóveis |
 |---|---:|

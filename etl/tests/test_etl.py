@@ -6,7 +6,7 @@ import duckdb
 import httpx
 import pytest
 
-from car_etl import download_temas, temas_to_parquet, wfs_collect
+from car_etl import download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
 from car_etl.normalize import cod_car_norm
 
 PEQUENA = "DF-5300108-0000AE7221F4458582BE077E36495213"
@@ -118,3 +118,35 @@ def test_parquet_fica_com_uma_linha_por_imovel(tmp_path):
     assert duckdb.sql(
         f"select epoch(data_ultima_retificacao) from '{saida}' where cod_car_norm = '{PEQUENA}'"
     ).fetchall()[0][0] == 1577847600  # 2020-01-01 00:00 em Brasília = 03:00 UTC
+
+
+def test_mapa_de_condicoes_tem_chaves_unicas_e_categorias_conhecidas():
+    linhas = list(csv.DictReader(normalize.MAPA_CONDICAO.open(encoding="utf-8")))
+    chaves = [l["condicao_original"] for l in linhas]
+    assert len(chaves) == len(set(chaves))
+    assert all(c == c.upper() and "  " not in c for c in chaves)
+    assert {l["condicao_norm"] for l in linhas} <= {
+        "aguardando_analise", "em_analise", "analisado_conforme", "analisado_pendencias",
+        "revisado_aguardando_aceite", "retificacao", "cancelado"}
+
+
+def test_geoparquet_remove_duplicata_e_mapeia_condicao(tmp_path):
+    def feicao(n, cod, criacao, condicao):
+        return {"type": "Feature", "id": f"f.{n}", "geometry": {"type": "MultiPolygon", "coordinates": [[[[0, 0], [0, 1], [1, 1], [0, 0]]]]},
+                "properties": {"cod_imovel": cod, "status_imovel": "AT", "dat_criacao": criacao, "area": 1.0,
+                               "condicao": condicao, "uf": "DF", "municipio": "X", "cod_municipio_ibge": 5300108,
+                               "m_fiscal": 1.0, "tipo_imovel": "IRU"}}
+    outro = "DF-5300108-" + "B" * 32
+    pagina = {"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::4674"}},
+              "features": [feicao(1, PEQUENA, "2026-01-01T00:00:00Z", "Aguardando análise"),
+                           feicao(2, PEQUENA, "2026-06-01T00:00:00Z", "Analisado, em conformidade com a Lei nº 12.651/2012"),
+                           feicao(3, outro, "2026-06-01T00:00:00Z", "Grafia nova")]}
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "page_0001.geojson").write_text(json.dumps(pagina), encoding="utf-8")
+    (raw / "meta.json").write_text(json.dumps({"total": 3}))
+    r = geom_to_geoparquet.converter(raw, tmp_path / "g.parquet")
+    assert (r["imoveis"], r["duplicadas_removidas"]) == (2, 1)
+    assert r["condicoes_sem_mapa"] == [("Grafia nova", 1)]
+    assert duckdb.sql(f"select condicao_norm from '{(tmp_path / 'g.parquet').as_posix()}' "
+                      f"where cod_car_norm = '{PEQUENA}'").fetchall() == [("analisado_conforme",)]

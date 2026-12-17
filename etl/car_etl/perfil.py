@@ -1,46 +1,84 @@
-"""Gera docs/dicionario.md (valores e cobertura) a partir do Parquet publicado."""
+"""Gera docs/dicionario.md e docs/dicionario.json a partir do Parquet publicado e de campos.json."""
+import json
+
 import duckdb
 
 from . import config
 
-NACIONAL = (config.DATA_DIR / "out" / "atributos" / "*" / "part.parquet").as_posix()
+SAIDA = config.DATA_DIR / "out"
+NACIONAL = (SAIDA / "atributos" / "*" / "part.parquet").as_posix()
+GEOMETRIA_DF = (SAIDA / "geom" / "uf=df" / "imoveis.parquet").as_posix()
+CAMPOS = config.ROOT / "etl" / "mapping" / "campos.json"
 CATEGORICOS = ["situacao_cadastro", "condicao_cadastro", "condicao_norm", "tipo_imovel_rural",
                "solicitacao_adesao_pra"]
 
 
-def gerar() -> str:
+def _conexao() -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
-    con.execute("SET TimeZone = 'UTC'")
-    con.execute(f"CREATE VIEW i AS SELECT * FROM read_parquet('{NACIONAL}')")
-    total = con.execute("SELECT count(*) FROM i").fetchall()[0][0]
+    con.execute("INSTALL spatial; LOAD spatial; SET TimeZone = 'UTC'")
+    return con
+
+
+def dicionario(con) -> list[dict]:
+    """Campos das duas tabelas, com tipo e exemplo lidos dos arquivos e descrição de campos.json."""
+    descricao = json.loads(CAMPOS.read_text(encoding="utf-8"))
+    consultas = {
+        "atributos": f"SELECT * FROM read_parquet('{NACIONAL}') WHERE area_liquida IS NOT NULL LIMIT 1",
+        "geometria": f"SELECT * REPLACE (ST_AsText(geometry) AS geometry) "
+                     f"FROM read_parquet('{GEOMETRIA_DF}') ORDER BY cod_car_norm LIMIT 1",
+    }
+    campos: dict[str, dict] = {}
+    for tabela, consulta in consultas.items():
+        cursor = con.execute(consulta)
+        valores = cursor.fetchall()[0]
+        for (nome, tipo, *_), valor in zip(cursor.description, valores):
+            campo = campos.setdefault(nome, {"campo": nome, "tabelas": [], "tipo": str(tipo)})
+            campo["tabelas"].append(tabela)
+            campo["exemplo"] = None if valor is None else str(valor)[:60]
+    faltando = sorted(set(campos) - set(descricao))
+    if faltando:
+        raise SystemExit(f"Campos sem descrição em campos.json: {faltando}")
+    return [campos[nome] | descricao[nome] for nome in campos]
+
+
+def markdown(con, campos: list[dict]) -> str:
+    total = con.execute(f"SELECT count(*) FROM read_parquet('{NACIONAL}')").fetchall()[0][0]
     md = [
-        "# Dicionário de dados (v0, gerado por `python -m car_etl.perfil`)",
+        "# Dicionário de dados (gerado por `python -m car_etl.perfil`)",
         "",
-        f"{total:,} imóveis (uma linha por imóvel). Descrições de cada campo entram na S1.10.".replace(",", ".", 2),
-        "", "## Campos", "", "| Campo | Tipo |", "|---|---|",
+        f"{total:,}".replace(",", ".") + " imóveis, uma linha por imóvel. Descrições em "
+        "`etl/mapping/campos.json`; \"a confirmar\" marca o que a fonte não documenta.",
+        "", "## Campos", "",
+        "| Campo | Tabelas | Tipo | Fonte | Descrição | Exemplo |", "|---|---|---|---|---|---|",
     ]
-    md += [f"| `{c[0]}` | {c[1]} |" for c in con.execute("DESCRIBE i").fetchall()]
+    for c in campos:
+        md.append(f"| `{c['campo']}` | {', '.join(c['tabelas'])} | {c['tipo']} | {c['fonte']} | "
+                  f"{c['descricao']} | {c['exemplo']} |")
     for coluna in CATEGORICOS:
-        md += ["", f"## `{coluna}`", "", "| Valor | Imóveis |", "|---|---:|"]
+        md += ["", f"## Valores de `{coluna}`", "", "| Valor | Imóveis |", "|---|---:|"]
         for valor, n in con.execute(
-            f"SELECT {coluna}, count(*) FROM i GROUP BY 1 ORDER BY 2 DESC, 1"
+            f"SELECT {coluna}, count(*) FROM read_parquet('{NACIONAL}') GROUP BY 1 ORDER BY 2 DESC, 1"
         ).fetchall():
             md.append(f"| {valor} | {n} |")
-    md += [
-        "", "## Cobertura de `analisado_em` por ano de inscrição", "",
-        "| Ano | Imóveis | Com data | % |", "|---|---:|---:|---:|",
-    ]
+    md += ["", "## Cobertura de `analisado_em` por ano de inscrição", "",
+           "| Ano | Imóveis | Com data | % |", "|---|---:|---:|---:|"]
     for ano, n, com in con.execute(
-        "SELECT year(data_inscricao), count(*), count(analisado_em) FROM i GROUP BY 1 ORDER BY 1"
+        f"SELECT year(data_inscricao), count(*), count(analisado_em) "
+        f"FROM read_parquet('{NACIONAL}') GROUP BY 1 ORDER BY 1"
     ).fetchall():
         md.append(f"| {ano} | {n} | {com} | {100 * com / n:.1f} |")
     return "\n".join(md) + "\n"
 
 
 def main() -> None:
-    destino = config.ROOT / "docs" / "dicionario.md"
-    destino.write_text(gerar(), encoding="utf-8", newline="\n")
-    print(destino)
+    docs = config.ROOT / "docs"
+    con = _conexao()
+    campos = dicionario(con)
+    (docs / "dicionario.json").write_text(
+        json.dumps(campos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    (docs / "dicionario.md").write_text(markdown(con, campos), encoding="utf-8", newline="\n")
+    print(f"{len(campos)} campos -> {docs}")
 
 
 if __name__ == "__main__":
