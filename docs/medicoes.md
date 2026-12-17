@@ -151,3 +151,20 @@ O DuckDB traz o GDAL com driver de **criação** de PMTiles, então não foi pre
 - **Swagger:** abre em `/api-docs` e executou `/municipio/3509502/resumo` com 200 (feito no navegador).
 - **Resumo por município:** 5.563 municípios, soma 8.273.658; mediana de lat/lon dentro do Brasil.
 - **PNG de validação do DF** (`docs/validacao_df.png`): 21.057 polígonos dentro da caixa do DF, coerentes com um mosaico cadastral. Comparado só com a caixa, não com o limite oficial do DF; não substitui abrir no QGIS.
+
+## Publicação no Hugging Face e API lendo de lá (17/12/2026)
+
+- **Envio:** `publish_hf --enviar` para `maxrush/car-aberto` (dataset público), versão `2026-12`: 35 arquivos, 1,57 GB, mais `manifest.json` na raiz e em `2026-12/`. Concluído sem erro; o log não contém o token.
+- **`--verificar`:** Range (206 com 101 bytes) e CORS (`access-control-allow-origin`) ok na amostra de cada pasta. Conferido à parte: os 35 arquivos e as 2 cópias do manifest existem na URL pública com o tamanho do manifest (37 de 37, 0 divergências). SHA-256 não foi conferido por download.
+- **Medição de `/api/v1/imovel/{cod}` lendo do HF** (`next start` na máquina do Fábio, Brasil, `CAR_DATA_BASE` apontando para o HF; **não** foi medido a partir da Vercel, cuja região e rede podem dar outro resultado):
+
+| Situação | Tempo |
+|---|---|
+| 1ª consulta de uma UF (rodapé do Parquet ainda não lido) | **3,4 a 5,6 s** (AC 5,4; SP 3,8; MG 3,4; RJ 3,7; DF 5,6) |
+| Consultas seguintes na mesma UF, códigos diferentes | **0,30 a 0,60 s** (14 de 17) |
+| Idem, mas pegando um bloco de geometria ainda não lido (só UFs com geometria: AC, SP) | **1,9 a 2,2 s** (3 de 17) |
+| Mesmo código de novo | 0,31 s (cache do processo; não vale como medida) |
+| `/manifest` a frio / `/municipio/3509502/resumo` a frio / `/busca?mun=3509502&limit=100` a frio | 1,1 s / 1,8 s / 3,0 s; quentes 0,19 a 0,23 s |
+
+- **Leitura:** o critério "abaixo de 1 s" vale em regime quente (0,3 a 0,6 s), **não** vale na primeira consulta de cada UF por instância (3 a 6 s) nem quando a ficha cai num bloco de geometria novo (~2 s). Em função serverless, cada partida a frio paga isso. Cache de CDN só ajuda para código já consultado.
+- **O que mais pesa (hipóteses, não medidas separadamente):** abrir o arquivo (HEAD + rodapé de 512 KB, com redirecionamento do HF para a CDN) e a leitura de `cod_car_norm` de um bloco de 122 mil linhas do GeoParquet (2,4 MB) só para dizer `geometria_disponivel`. Opções: gravar `geometria_disponivel` como coluna dos atributos (some a leitura da geometria, exige reenviar os atributos) e blocos de Parquet menores.
