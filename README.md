@@ -4,8 +4,8 @@ Camada leve de dados do Cadastro Ambiental Rural (CAR). Protótipo para o Desafi
 Uma vez por mês um ETL lê as bases públicas oficiais e gera arquivos leves (Parquet, GeoParquet, PMTiles),
 que serão servidos por uma API e um site com filtros antes do download.
 
-**Estado atual:** CSV nacional em Parquet por UF, geometria de DF e SP, dicionário e medições. API, site, tiles e
-publicação ainda não existem.
+**Estado atual:** CSV nacional em Parquet por UF, geometria de DF, SP e AC, indicadores, índice de códigos, manifest,
+PMTiles e script de publicação (modo seco). API, site e publicação ainda não existem.
 
 ## Fontes
 
@@ -26,7 +26,13 @@ python -m venv .venv
 .venv/Scripts/python -m car_etl.perfil                      # docs/dicionario.md e .json
 .venv/Scripts/python -m car_etl.medir                       # recorte de município x CSV nacional
 .venv/Scripts/python -m car_etl.wfs_collect --uf df
-.venv/Scripts/python -m car_etl.geom_to_geoparquet --uf df
+.venv/Scripts/python -m car_etl.geom_to_geoparquet --uf df   # corrige geometrias inválidas
+.venv/Scripts/python -m car_etl.indicators                  # possivel_deficit_rl (preliminar) nas partições
+.venv/Scripts/python -m car_etl.index_codes                 # índice por hex; --buscar CODIGO para testar
+.venv/Scripts/python -m car_etl.tiles --uf df               # PMTiles sem Linux (GDAL do DuckDB)
+.venv/Scripts/python -m car_etl.tiles_check data/out/tiles/uf=df.pmtiles
+.venv/Scripts/python -m car_etl.manifest                    # gera e valida data/out/manifest.json
+.venv/Scripts/python -m car_etl.publish_hf                  # modo seco: só mostra o plano
 .venv/Scripts/python -m pytest etl/tests
 ```
 

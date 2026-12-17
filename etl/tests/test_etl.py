@@ -237,3 +237,60 @@ def test_manifest_gera_valida_e_detecta_adulteracao(tmp_path):
     assert any("atributos/uf=DF/part.parquet" in e for e in erros) and "fora do manifest: sobra.txt" in erros
     part.unlink()
     assert "ausente: atributos/uf=DF/part.parquet" in manifest.validar(out)
+
+
+def test_publish_hf_modo_seco_e_verificacao(tmp_path, monkeypatch, capsys):
+    from car_etl import publish_hf
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    raw.mkdir()
+    (out / "atributos" / "uf=DF").mkdir(parents=True)
+    (raw / "temas.meta.json").write_text(json.dumps({
+        "url": "u", "bytes": 1, "etag": '"a"', "last_modified": "Tue, 15 Dec 2026 16:40:15 GMT", "baixado_em": "x"}))
+    duckdb.sql(f"COPY (SELECT 1 AS x) TO '{(out / 'atributos' / 'uf=DF' / 'part.parquet').as_posix()}' (FORMAT parquet)")
+    manifest.gerar(raw, out)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    monkeypatch.delenv("HF_DATASET_REPO", raising=False)
+    monkeypatch.setattr("sys.argv", ["publish_hf", "--out", str(out)])
+    publish_hf.main()  # modo seco: não exige token e não toca a rede
+    assert "Modo seco" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", ["publish_hf", "--out", str(out), "--enviar"])
+    with pytest.raises(SystemExit, match="Nada foi enviado"):
+        publish_hf.main()
+    p = publish_hf.plano(out)
+
+    def resposta(cors, status=206):
+        def h(req):
+            assert req.headers["range"] == "bytes=0-100" and "/2026-12/atributos/uf=DF/part.parquet" in str(req.url)
+            return httpx.Response(status, content=b"x" * 101, headers={"access-control-allow-origin": "*"} if cors else {})
+        return httpx.Client(transport=httpx.MockTransport(h))
+    assert publish_hf.verificar(p, "u/d", resposta(True)) == []
+    assert any("sem CORS" in e for e in publish_hf.verificar(p, "u/d", resposta(False)))
+    assert any("Range devolveu 200" in e for e in publish_hf.verificar(p, "u/d", resposta(True, 200)))
+
+
+def test_tiles_check_diretorio_com_offsets_contiguos():
+    from car_etl import tiles_check
+    # 3 entradas: ids 1,2,3 (deltas 1,1,1), runs 1, comprimentos 10, 20, 30, offsets 1 (=0), 0, 0 (contíguos)
+    bruto = bytes([3, 1, 1, 1, 1, 1, 1, 10, 20, 30, 1, 0, 0])
+    assert tiles_check._diretorio(bruto) == [(1, 1, 10, 0), (2, 1, 20, 10), (3, 1, 30, 30)]
+    assert [tiles_check.zoom_do_id(i) for i in (0, 1, 4, 5, 20, 21)] == [0, 1, 1, 2, 2, 3]
+
+
+def test_tiles_gera_pmtiles_com_cabecalho_corrigido_e_completude(tmp_path):
+    from car_etl import tiles, tiles_check
+    geom = tmp_path / "imoveis.parquet"
+    con = duckdb.connect()
+    con.execute("INSTALL spatial; LOAD spatial")
+    con.execute("CREATE TABLE t (cod_car_norm VARCHAR, condicao_norm VARCHAR, area DOUBLE, geometry GEOMETRY('EPSG:4674'))")
+    for i in range(3):
+        x = -47.9 + i * 0.01
+        con.execute("INSERT INTO t VALUES (?, 'em_analise', 1.0, ST_GeomFromText(?))",
+                    [f"DF-5300108-{i:032X}", f"POLYGON(({x} -15.8, {x + 0.005} -15.8, {x + 0.005} -15.795, {x} -15.795, {x} -15.8))"])
+    con.execute("INSERT INTO t VALUES ('DF-5300108-" + "F" * 32 + "', 'em_analise', 1.0, NULL)")  # sem geometria: fica fora
+    con.execute(f"COPY t TO '{geom.as_posix()}' (FORMAT parquet)")
+    r = tiles.gerar(geom, tmp_path / "t" / "uf=df.pmtiles", zoom_min=8, zoom_max=10)
+    assert r["imoveis_com_geometria"] == 3 and r["menor_zoom_completo"] == 8
+    arq = tmp_path / "t" / "uf=df.pmtiles"
+    cab = arq.read_bytes()[:127]
+    assert (cab[100], cab[101]) == (8, 10)  # cabeçalho com o zoom real, não 0 e 5
+    assert tiles_check.inspecionar(arq)["zoom_max"] == 10

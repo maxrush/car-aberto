@@ -118,3 +118,25 @@ têm data diferente da linha mantida no WFS.
 
 - **Código completo:** `UF-IBGE-HEX` já traz UF e município. `index_codes.localizar` usa as estatísticas do Parquet (`codigo_ibge`, `cod_car_norm`) e abre 1 bloco de 22 na partição de SP (~0,5 s, quase tudo é a partida do Python). Não precisa de índice.
 - **Só os 32 caracteres finais:** `indice/codigos.parquet` (hex, uf, codigo_ibge), 8.273.658 linhas, ordenado por hex, blocos de 50 mil: **163 MB**, 162 blocos. Gerado em ~5 s. Só vale publicar se a busca por hex puro for requisito; o contrato da API usa o código completo. **Decisão pendente do Fábio.**
+
+## PMTiles sem Linux (S2.4, 17/12/2026)
+
+O DuckDB traz o GDAL com driver de **criação** de PMTiles, então não foi preciso VM nem tippecanoe. `python -m car_etl.tiles --uf XX` gera `tiles/uf=XX.pmtiles` (camada `imoveis`: `cod_car_norm`, `condicao_norm`, `area`), zooms 8 a 14.
+
+| UF | Tamanho | Tempo | Tiles | Maior tile | Perdidos no zoom 8 / 10 / 12 / 14 |
+|---|---:|---:|---:|---:|---|
+| DF | 13,5 MB | ~50 s | 1.598 | 487 KB | 2.551 / 0 / 0 / 0 (de 21.057) |
+| AC | 45,3 MB | ~4 min | 31.304 | 471 KB | 8.042 / 11 / 1 / 0 (de 63.374) |
+| SP | 349 MB | ~35 min | 66.641 | 498 KB | 317.974 / 1.245 / 2 / 1 (de 475.017) |
+
+**Dois defeitos do driver, tratados no código:**
+1. O cabeçalho sai com zoom 0 a 5. O MapLibre usa o cabeçalho para pedir tiles, então `corrigir_cabecalho` grava o zoom real (bytes 100 e 101). Conferido no SP: cabeçalho 8/14.
+2. Em tile acima de ~500 KB o driver **descarta feições sem avisar**. Por isso o relatório conta os imóveis que sobrevivem em cada zoom (lendo de volta com `ZOOM_LEVEL`). Regra para o mapa: abaixo do zoom 10 não desenhar imóveis (DF 100% desde o 10; AC 99,98% no 10; **SP só 99,7% no 10**, 99,999% no 11); no zoom baixo usar o resumo por município.
+- O único imóvel de SP que falta até no zoom 14 é `SP-3529906-EEE3F551CF514686BB3C35F8128E41F0` (declara 0,5161 ha): a geometria é um fiapo de 4 pontos (área ~1,5e-15 grau²), menor que um pixel em qualquer zoom.
+- **Não verificado:** a renderização no MapLibre/pmtiles.io (não abri o arquivo num visualizador). A leitura de volta foi feita pelo GDAL. O driver assume WGS84; SIRGAS 2000 difere de WGS84 em menos de 1 m, irrelevante para o mapa.
+- `tiles_check.py` decodifica o diretório do PMTiles (inclusive diretórios de folha) para contar tiles por zoom; o número bate com o do cabeçalho (66.641 no SP).
+
+## Publicação e manifest (S2.5 e S2.6)
+
+- `manifest.json` (versão 2026-12, do Last-Modified do CSV): 34 arquivos, 1,73 GB (atributos 884 MB, geom 277 MB, índice 163 MB, tiles 408 MB), SHA-256 e contagem de linhas por arquivo. `--validar` detecta arquivo alterado, ausente ou fora do manifest.
+- `publish_hf` roda em modo seco por padrão. **Nunca foi executado com `--enviar` nem `--verificar`**: não há conta, token nem dataset. Os limites de tamanho e tráfego do Hugging Face continuam não verificados.
