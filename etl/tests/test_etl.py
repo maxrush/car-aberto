@@ -3,10 +3,12 @@ import json
 import ssl
 
 import duckdb
+import pyarrow as pa
+import pyarrow.parquet as pq
 import httpx
 import pytest
 
-from car_etl import indicators, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
+from car_etl import index_codes, indicators, download_temas, geom_to_geoparquet, normalize, temas_to_parquet, wfs_collect
 from car_etl.normalize import cod_car_norm
 
 PEQUENA = "DF-5300108-0000AE7221F4458582BE077E36495213"
@@ -196,3 +198,21 @@ def test_indicators_recalcula_particao_e_e_idempotente(tmp_path):
                f"0.0 AS area_reserva_legal_averbada, 0.0 AS area_reserva_legal_aprovada_nao_averbada) TO '{p.as_posix()}' (FORMAT parquet)")
     assert indicators.recalcular(p) == {"verdadeiro": 1, "falso": 0, "nulo": 0}
     assert indicators.recalcular(p) == {"verdadeiro": 1, "falso": 0, "nulo": 0}
+
+
+def test_index_codes_localiza_abrindo_um_bloco_so(tmp_path):
+    atributos = tmp_path / "atributos"
+    linhas = [("SP", 3509502 + (i // 4), f"SP-{3509502 + (i // 4)}-{i:032X}", "CAMPINAS" if i < 4 else "OUTRA") for i in range(12)]
+    (atributos / "uf=SP").mkdir(parents=True)
+    ordenadas = sorted(linhas, key=lambda l: (l[1], l[2]))
+    tabela = pa.table({"uf": [l[0] for l in ordenadas], "codigo_ibge": pa.array([l[1] for l in ordenadas], pa.int32()),
+                       "cod_car_norm": [l[2] for l in ordenadas], "municipio": [l[3] for l in ordenadas]})
+    pq.write_table(tabela, atributos / "uf=SP" / "part.parquet", row_group_size=4)
+    r = index_codes.localizar(linhas[5][2], atributos)
+    assert (r["encontrado"], r["municipio"], r["blocos_abertos"], r["blocos_total"]) == (True, "OUTRA", 1, 3)
+    assert index_codes.localizar("SP-3509502-" + "F" * 32, atributos)["encontrado"] is False
+    assert index_codes.localizar("RJ-3304557-" + "A" * 32, atributos)["encontrado"] is False  # UF sem partição
+    info = index_codes.gerar(atributos, tmp_path / "indice" / "codigos.parquet")
+    assert info["linhas"] == 12
+    assert index_codes.localizar_por_hex(linhas[7][2][11:].lower(), tmp_path / "indice" / "codigos.parquet") == [
+        {"hex": linhas[7][2][11:], "uf": "SP", "codigo_ibge": 3509503}]

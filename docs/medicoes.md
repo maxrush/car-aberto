@@ -113,3 +113,8 @@ têm data diferente da linha mantida no WFS.
 | AC | 19 | 0 |
 
 - O imóvel sem reparo é `SP-3509700-6A978D90E62843C79DD9A705BE61D3C8` (183,0999 ha declarados): os 4 pontos colapsam num ponto. Os atributos ficam e a geometria vai nula; os tiles pulam esse caso. Se alguma geometria continuar inválida e não vazia depois da correção, a conversão aborta.
+
+## Índice de códigos (S2.3, 17/12/2026)
+
+- **Código completo:** `UF-IBGE-HEX` já traz UF e município. `index_codes.localizar` usa as estatísticas do Parquet (`codigo_ibge`, `cod_car_norm`) e abre 1 bloco de 22 na partição de SP (~0,5 s, quase tudo é a partida do Python). Não precisa de índice.
+- **Só os 32 caracteres finais:** `indice/codigos.parquet` (hex, uf, codigo_ibge), 8.273.658 linhas, ordenado por hex, blocos de 50 mil: **163 MB**, 162 blocos. Gerado em ~5 s. Só vale publicar se a busca por hex puro for requisito; o contrato da API usa o código completo. **Decisão pendente do Fábio.**
